@@ -55,7 +55,7 @@ const TIP_SECTIONS: TipSection[] = [
       'Settings → Toolbar chooses icons with their names below, or icons only.',
       'Cutaway (toolbar, View) shows the parts in section - pistons, springs and spools moving, ' +
         'the chambers shaded by their pressure (amber while exhausting), and each roller valve ' +
-        'drawn under its cylinder's rod where it sits, pressed as the rod runs over it. So far: ' +
+        'drawn under the cylinder rod where it sits, pressed as the rod runs over it. So far: ' +
         'the cylinders, the 5/2 pilot valve and the 3/2 push-button, roller and air-piloted ' +
         'valves; the rest keep their symbols.',
       'Diagrams (toolbar) plots what each run recorded - cylinder positions, speeds, pressures ' +
