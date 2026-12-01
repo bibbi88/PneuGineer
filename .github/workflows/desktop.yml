@@ -211,6 +211,11 @@ jobs:
             - **Any computer, no install:** download **PneuGineer.html** and open it in a browser.
               It's the whole app in one file, and works offline - from a USB stick, too.
 
+            **Installed before December 2026?** The version numbers changed then, from dates
+            (26.1125.16) to 0.9.x, and an app with a 26.x version doesn't see 0.9.x as newer. Download
+            and install the Windows installer or the AppImage once more; from then on it updates
+            itself again. Your circuits are kept.
+
             Or use it online: https://bibbi88.github.io/PneuGineer/
       # A release of its own - not marked "latest", so the links above (and the installed apps'
       # update check) keep following main.

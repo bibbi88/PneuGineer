@@ -87,6 +87,12 @@ desktop program, and greets you with recent files and the examples.
   make it executable (`chmod +x PneuGineer.AppImage`, or Properties → Allow executing) and run
   it - one file, nothing to install. Like the Windows app it **updates itself**. Ubuntu 24.04
   and later need the FUSE library once: `sudo apt install libfuse2t64`.
+
+**Installed before December 2026?** The desktop app's version numbers changed then, from dates
+(26.1125.16) to 0.9.x, and an app with a 26.x version doesn't see 0.9.x as newer, so it won't
+update itself to it. Download and install the Windows installer or the AppImage once more (the
+links above); from then on it updates itself again. Your circuits are kept.
+
 - **Linux, Flatpak:** download the
   [Flatpak](https://github.com/bibbi88/PneuGineer/releases/latest/download/PneuGineer.flatpak),
   then `flatpak install --user PneuGineer.flatpak` and start PneuGineer from the app menu (or
