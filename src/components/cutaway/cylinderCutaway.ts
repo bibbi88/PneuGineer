@@ -31,6 +31,9 @@ export interface CylinderCutaway {
   setSingle(spring: 'cap' | 'rod', portX: number): void;
 }
 
+/** How far the rod-end cam reaches below the rod tip, and how much wider it is each side. */
+export const CAM_DROP = 9;
+const CAM_WIDEN = 3;
 const WALL = 5;
 const CAP_L = 6;
 const CAP_R = 10;
@@ -98,10 +101,28 @@ export function drawCylinderCutaway(
   // The rod (chrome, with a highlight), the tip, then the piston and its seals.
   const rod = rect(g, 0, midY - ROD_H / 2, 0, ROD_H, CHROME, { stroke: EDGE, 'stroke-width': 1 });
   const rodShine = rect(g, 0, midY - ROD_H / 2 + 2, 0, 1.5, '#ffffff', { opacity: 0.8 });
-  const tip = rect(g, 0, midY - rodTip.h / 2, rodTip.w, rodTip.h, METAL_DARK, {
+  // The rod end carries a cam (a trip plate) reaching down below the rod: what runs over the
+  // roller valves under it (cutaway/sensorReaders.ts) and pushes them in.
+  const tip = createSvgEl('polygon', {
+    points: '',
+    fill: METAL_DARK,
     stroke: EDGE,
     'stroke-width': 1,
   });
+  g.appendChild(tip);
+  let tipAt = 0;
+  function placeTip(x: number): void {
+    tipAt = x;
+    const top = midY - rodTip.h / 2;
+    const bottom = midY + rodTip.h / 2 + CAM_DROP;
+    const l = x - CAM_WIDEN;
+    const r = x + rodTip.w + CAM_WIDEN;
+    // Chamfered underneath, so the rollers ride up onto it.
+    tip.setAttribute(
+      'points',
+      `${l},${top} ${r},${top} ${r},${bottom - 4} ${r - 4},${bottom} ${l + 4},${bottom} ${l},${bottom - 4}`,
+    );
+  }
   const piston = rect(g, 0, WALL, PISTON_W, h - 2 * WALL, METAL, {
     stroke: EDGE,
     'stroke-width': 1,
@@ -136,7 +157,7 @@ export function drawCylinderCutaway(
       placeRect(chamberB, bStart, w - CAP_R - bStart);
       placeRect(rod, bStart, tipX - bStart);
       placeRect(rodShine, bStart, tipX - bStart);
-      placeRect(tip, tipX, rodTip.w);
+      placeTip(tipX);
       lastPiston = x;
       if (springSide === 'cap') spring.setAttribute('points', zigzag(CAP_L + 1, x - 1));
       else if (springSide === 'rod')
@@ -153,7 +174,7 @@ export function drawCylinderCutaway(
       // The air goes in at the port; the spring chamber's drilling is a small breather.
       drillA.setAttribute('points', side === 'rod' ? capDrill(portX) : capDrill(CAP_L + 8));
       drillB.setAttribute('points', side === 'cap' ? rodDrill(portX) : rodDrill(w - CAP_R - 6));
-      this.place(lastPiston, Number(tip.getAttribute('x')));
+      this.place(lastPiston, tipAt);
     },
     setAir(pA, pB, venting = {}) {
       stubA.set(pA, venting.cap);

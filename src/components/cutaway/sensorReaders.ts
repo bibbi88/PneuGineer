@@ -21,11 +21,11 @@ interface Reader {
   x: number;
 }
 
-const ROLLER_R = 4.5;
+const ROLLER_R = 7;
 /** How far the rod tip pushes the roller in. */
-const TRAVEL = 4;
-const BODY_W = 18;
-const BODY_H = 16;
+const TRAVEL = 6;
+const BODY_W = 26;
+const BODY_H = 22;
 
 /** What reads `label`: a roller limit valve (and which kind), an electric contact, or nothing. */
 function readerOf(label: string): ReaderKind | null {
@@ -81,7 +81,7 @@ export function createSensorReaders(tipBottom: number): SensorReaders {
           'stroke-width': 1,
           rx: 2,
         });
-        const plunger = rect(g, x - 2, restY, 4, bodyTop - restY, METAL_DARK, {
+        const plunger = rect(g, x - 3, restY, 6, bodyTop - restY, METAL_DARK, {
           stroke: EDGE,
           'stroke-width': 0.75,
         });

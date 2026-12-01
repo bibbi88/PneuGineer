@@ -1,6 +1,6 @@
 import type { Component, Probe, SimStepContext, PortConnection } from '../core/types';
 import { cylinderProbes } from './cylinderProbes';
-import { drawCylinderCutaway } from './cutaway/cylinderCutaway';
+import { CAM_DROP, drawCylinderCutaway } from './cutaway/cylinderCutaway';
 import { showView } from './cutaway/style';
 import { createSensorReaders } from './cutaway/sensorReaders';
 import { followComponentView } from '../app/componentView';
@@ -318,7 +318,7 @@ export function createCylinderSingle(compLayer: HTMLElement, x: number, y: numbe
   g.appendChild(sensorMarks);
   // In the cutaway view, the roller valves (and limit switches) themselves, under the rod at
   // their sensors' positions (cutaway/sensorReaders.ts).
-  const readers = createSensorReaders(geo.h / 2 + geo.rodTipHeight / 2);
+  const readers = createSensorReaders(geo.h / 2 + geo.rodTipHeight / 2 + CAM_DROP);
   cutaway.el.appendChild(readers.el);
   /** Which way the rod last moved, for the one-way rollers: +1 out, -1 in. */
   let readerDir = 0;
