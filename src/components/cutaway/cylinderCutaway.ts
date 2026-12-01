@@ -16,6 +16,7 @@ import {
   fill,
   placeRect,
   rect,
+  tube,
 } from './style';
 
 export interface CylinderCutaway {
@@ -41,9 +42,14 @@ export function drawCylinderCutaway(
   h: number,
   ports: { a: number; b: number | null },
   rodTip: { w: number; h: number },
+  portLead = 8,
 ): CylinderCutaway {
   const g = createSvgEl('g', { class: 'cutaway' });
   const midY = h / 2;
+  // A short tube from each port up into the barrel (the lines' tubes run in through these).
+  const stubA = tube(g, ports.a, h - 2, ports.a, h + portLead);
+  const stubB = tube(g, ports.b ?? w - 15, h - 2, ports.b ?? w - 15, h + portLead);
+  if (ports.b === null) stubB.el.style.display = 'none';
 
   // The chambers first (the metal is drawn over their edges).
   const chamberA = rect(g, CAP_L, WALL, 0, h - 2 * WALL, AIR_EMPTY);
@@ -138,12 +144,20 @@ export function drawCylinderCutaway(
     },
     setSingle(side, portX) {
       springSide = side;
+      // The one port's tube, at its end of the barrel.
+      const air = side === 'rod' ? stubA : stubB;
+      const none = side === 'rod' ? stubB : stubA;
+      air.move(portX, h - 2, portX, h + portLead);
+      air.el.style.display = '';
+      none.el.style.display = 'none';
       // The air goes in at the port; the spring chamber's drilling is a small breather.
       drillA.setAttribute('points', side === 'rod' ? capDrill(portX) : capDrill(CAP_L + 8));
       drillB.setAttribute('points', side === 'cap' ? rodDrill(portX) : rodDrill(w - CAP_R - 6));
       this.place(lastPiston, Number(tip.getAttribute('x')));
     },
     setAir(pA, pB, venting = {}) {
+      stubA.set(pA, venting.cap);
+      stubB.set(pB, venting.rod);
       const a = airColor(pA, venting.cap);
       const b = airColor(pB, venting.rod);
       fill(chamberA, a);

@@ -8,7 +8,7 @@
  * does any reach OUT (the lower one).
  */
 import { createSvgEl, setAttrIfChanged } from '../shared/svgHelpers';
-import { EDGE, METAL, METAL_DARK, airColor, fill, rect, AIR_EMPTY } from './style';
+import { EDGE, METAL, METAL_DARK, airColor, fill, rect, AIR_EMPTY, tube } from './style';
 import { ease, type CutawayPart } from './attach';
 import type { SimStepContext } from '../../core/types';
 
@@ -26,12 +26,10 @@ export function drawShuttleCutaway(
   const g = createSvgEl('g', { class: 'cutaway' });
   const midY = hus.y + hus.h / 2;
   const xMid = hus.x + hus.w / 2;
-  const lead = (x1: number, y1: number, x2: number, y2: number): void => {
-    g.appendChild(createSvgEl('line', { x1, y1, x2, y2, stroke: '#111', 'stroke-width': 2 }));
-  };
-  lead(ports.a.cx, ports.a.cy, hus.x, midY);
-  lead(hus.x + hus.w, midY, ports.b.cx, ports.b.cy);
-  lead(ports.out.cx, ports.out.cy, ports.out.cx, hus.y);
+  // Tubes from the ports into the body.
+  const tubeA = tube(g, ports.a.cx, ports.a.cy, hus.x + 2, midY);
+  const tubeB = tube(g, hus.x + hus.w - 2, midY, ports.b.cx, ports.b.cy);
+  const tubeOut = tube(g, ports.out.cx, ports.out.cy, ports.out.cx, hus.y + 2);
   rect(g, hus.x, hus.y, hus.w, hus.h, METAL, { stroke: EDGE, 'stroke-width': 1.5, rx: 3 });
 
   const boreT = midY - 8;
@@ -110,6 +108,9 @@ export function drawShuttleCutaway(
       const target = pA > pB + 0.05 ? 1 : pB > pA + 0.05 ? 0 : pos;
       pos = ctx ? ease(pos, target, dt, 12) : pos;
       place();
+      tubeA.set(pA);
+      tubeB.set(pB);
+      tubeOut.set(pOut);
       fill(chamberA, airColor(pA));
       fill(chamberB, airColor(pB));
       fill(middle, airColor(pOut));

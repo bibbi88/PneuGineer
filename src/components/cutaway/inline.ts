@@ -4,7 +4,7 @@
  * in the middle of (a needle, a ball on its seat...).
  */
 import { createSvgEl } from '../shared/svgHelpers';
-import { AIR_EMPTY, EDGE, METAL, airColor, fill, rect } from './style';
+import { AIR_EMPTY, EDGE, METAL, airColor, fill, rect, tube } from './style';
 
 export interface InlineBody {
   g: SVGGElement;
@@ -31,20 +31,9 @@ export function drawInlineBody(o: {
   extendRight?: number;
 }): InlineBody {
   const g = createSvgEl('g', { class: 'cutaway' });
-  const line = (y1: number, y2: number): void => {
-    g.appendChild(
-      createSvgEl('line', {
-        x1: o.portX,
-        y1,
-        x2: o.portX,
-        y2,
-        stroke: '#111',
-        'stroke-width': 2,
-      }),
-    );
-  };
-  line(o.topY, o.bodyTop);
-  line(o.bodyBottom, o.bottomY);
+  // Tubes from the ports into the body.
+  const outTube = tube(g, o.portX, o.topY, o.portX, o.bodyTop + 2);
+  const inTube = tube(g, o.portX, o.bodyBottom - 2, o.portX, o.bottomY);
   const bodyLeft = o.portX - o.halfW;
   const bodyRight = o.portX + o.halfW + (o.extendRight ?? 0);
   rect(g, bodyLeft, o.bodyTop, bodyRight - bodyLeft, o.bodyBottom - o.bodyTop, METAL, {
@@ -74,6 +63,8 @@ export function drawInlineBody(o: {
     bodyTop: o.bodyTop,
     bodyBottom: o.bodyBottom,
     setAir(pIn, pOut, ventIn = false, ventOut = false) {
+      inTube.set(pIn, ventIn);
+      outTube.set(pOut, ventOut);
       fill(lower, airColor(pIn, ventIn));
       fill(upper, airColor(pOut, ventOut));
     },

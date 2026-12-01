@@ -18,6 +18,7 @@ export function attachValve52Cutaway(
     gy0: number;
     pilotLinkGap: number;
     pilotPortOffset: number;
+    fixedPortLead: number;
   },
   gInner: SVGGElement,
   opts: {
@@ -26,12 +27,14 @@ export function attachValve52Cutaway(
     ends(): [Valve52End, Valve52End];
   },
 ): void {
-  const cut = drawValve52Cutaway(geo.h0);
+  const cut = drawValve52Cutaway(geo.h0, geo.fixedPortLead);
   cut.el.setAttribute('transform', `translate(${geo.gx0},${geo.gy0})`);
   const reach = geo.pilotLinkGap + geo.pilotPortOffset;
   let spool = opts.state() === 0 ? 1 : 0;
+  // The symbol's sliding artwork, and its lead lines into the ports (the cutaway's tubes
+  // replace them).
   const art = (): Element[] =>
-    [...gInner.querySelectorAll('*')].filter(
+    [...gInner.querySelectorAll('*'), ...svg.querySelectorAll(':scope > line')].filter(
       (el) =>
         el.tagName !== 'g' &&
         el.tagName !== 'text' &&

@@ -5,7 +5,7 @@
  * large exhaust on the right) - right at the cylinder, rather than back through the line.
  */
 import { createSvgEl, setAttrIfChanged } from '../shared/svgHelpers';
-import { AIR_EMPTY, EDGE, METAL, METAL_DARK, airColor, fill, rect } from './style';
+import { AIR_EMPTY, EDGE, METAL, METAL_DARK, airColor, fill, rect, tube } from './style';
 import { ease, type CutawayPart } from './attach';
 import type { SimStepContext } from '../../core/types';
 
@@ -21,12 +21,10 @@ export function drawQevCutaway(o: {
   const top = o.cy - 20;
   const h = 40;
   const right = o.housingX + o.housingW;
-  const lead = (x1: number, y1: number, x2: number, y2: number): void => {
-    g.appendChild(createSvgEl('line', { x1, y1, x2, y2, stroke: '#111', 'stroke-width': 2 }));
-  };
-  lead(o.p1.cx, o.p1.cy, o.housingX, o.cy);
-  lead(o.p2.cx, o.p2.cy, o.p2.cx, top);
-  lead(right, o.cy, o.p3.cx, o.p3.cy);
+  // Tubes from the ports into the body (3 is the exhaust, out to the silencer).
+  const tube1 = tube(g, o.p1.cx, o.p1.cy, o.housingX + 2, o.cy);
+  const tube2 = tube(g, o.p2.cx, o.p2.cy, o.p2.cx, top + 2);
+  const tube3 = tube(g, right - 2, o.cy, o.p3.cx, o.p3.cy);
   rect(g, o.housingX, top, o.housingW, h, METAL, { stroke: EDGE, 'stroke-width': 1.5, rx: 3 });
 
   const seatL = o.housingX + 16;
@@ -62,6 +60,9 @@ export function drawQevCutaway(o: {
       pos = ctx ? ease(pos, target, dt, 15) : 0;
       place();
       const exhausting = pos < 0.5 && p2 > 0.05;
+      tube1.set(p1);
+      tube2.set(p2, exhausting);
+      tube3.set(exhausting ? p2 : 0, exhausting);
       fill(in1, airColor(p1));
       fill(chamber, airColor(p2, exhausting));
       fill(drill2, airColor(p2, exhausting));

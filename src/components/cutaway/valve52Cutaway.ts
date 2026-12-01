@@ -21,6 +21,8 @@ import {
   fill,
   placeRect,
   rect,
+  tube,
+  type Tube,
 } from './style';
 
 export type Valve52Port = '1' | '2' | '3' | '4' | '5';
@@ -63,28 +65,26 @@ export interface Valve52End {
   on: boolean;
 }
 
-export function drawValve52Cutaway(cellH: number): Valve52Cutaway {
+export function drawValve52Cutaway(cellH: number, portLead = 10): Valve52Cutaway {
   const g = createSvgEl('g', { class: 'cutaway' });
   const boreT = cellH / 2 - 10;
   const boreH = 20;
 
-  // Pilot lines from the end caps out to the pilot ports (which slide with the symbol).
-  const lineAttrs = { stroke: '#111', 'stroke-width': 2 };
-  const line14 = createSvgEl('line', {
-    x1: BODY_L,
-    y1: cellH / 2,
-    x2: BODY_L,
-    y2: cellH / 2,
-    ...lineAttrs,
-  });
-  const line12 = createSvgEl('line', {
-    x1: BODY_R,
-    y1: cellH / 2,
-    x2: BODY_R,
-    y2: cellH / 2,
-    ...lineAttrs,
-  });
-  g.append(line14, line12);
+  // Pilot tubes from the end caps out to the pilot ports (which slide with the symbol), and a
+  // short tube from each port into the body - so the lines' tubes run all the way in.
+  const tube14 = tube(g, BODY_L, cellH / 2, BODY_L, cellH / 2);
+  const tube12 = tube(g, BODY_R, cellH / 2, BODY_R, cellH / 2);
+  const line14 = tube14.el;
+  const line12 = tube12.el;
+  const stubs = new Map<Valve52Port, Tube>();
+  for (const o of OPENINGS) {
+    stubs.set(
+      o.port,
+      o.top
+        ? tube(g, o.outer, -portLead, o.outer, 2)
+        : tube(g, o.outer, cellH - 2, o.outer, cellH + portLead),
+    );
+  }
 
   // The body in section, then the bore cut through it.
   rect(g, BODY_L, 0, BODY_R - BODY_L, cellH, METAL, { stroke: EDGE, 'stroke-width': 1.5, rx: 3 });
@@ -237,7 +237,10 @@ export function drawValve52Cutaway(cellH: number): Valve52Cutaway {
     }
     for (const o of OPENINGS) {
       fill(drillings.get(o.port)!, airColor(pressures(o.port), ventingPorts.has(o.port)));
+      stubs.get(o.port)!.set(pressures(o.port), ventingPorts.has(o.port));
     }
+    tube14.set(ends[0].kind === 'air' ? pressures('14') : 0);
+    tube12.set(ends[1].kind === 'air' ? pressures('12') : 0);
   }
 
   return {
@@ -267,8 +270,8 @@ export function drawValve52Cutaway(cellH: number): Valve52Cutaway {
       tint();
     },
     placePilots(x14, x12) {
-      setAttrIfChanged(line14, 'x1', String(Math.min(x14, BODY_L)));
-      setAttrIfChanged(line12, 'x2', String(Math.max(x12, BODY_R)));
+      tube14.move(Math.min(x14, BODY_L), cellH / 2, BODY_L + 2, cellH / 2);
+      tube12.move(BODY_R - 2, cellH / 2, Math.max(x12, BODY_R), cellH / 2);
     },
   };
 }

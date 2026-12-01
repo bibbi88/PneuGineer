@@ -198,12 +198,14 @@ export function createCylinderDouble(compLayer: HTMLElement, x: number, y: numbe
   const g = createSvgEl('g', { transform: `translate(${geo.gx},${geo.gy})` });
   const { piston, rod, rodTip, a: A, b: B } = drawCylinderDoubleBody(g, geo);
   // The cutaway view (app/componentView.ts): the cylinder in section, in the symbol's own box.
-  const symbolArt = [g.firstElementChild!, piston, rod, rodTip];
+  // (The lead lines to ports A and B go too: the cutaway's tubes run in instead.)
+  const symbolArt = [...g.children];
   const cutaway = drawCylinderCutaway(
     geo.w,
     geo.h,
     { a: A.cx, b: B.cx },
     { w: geo.rodTipWidth, h: geo.rodTipHeight },
+    geo.portMargin,
   );
   g.appendChild(cutaway.el);
   followComponentView(shell.el, (view) =>

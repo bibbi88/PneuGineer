@@ -214,7 +214,12 @@ export function buildSlidingValve32Body(
   // up as a visible blank break in the wire. These stay outside the mover (like the ports
   // themselves): the frame always spans far enough horizontally in either slid position that a
   // vertical line at each port's fixed x still lands on the frame's top/bottom edge.
-  svg.appendChild(
+  const leads: SVGLineElement[] = [];
+  const lead = (el: SVGLineElement): void => {
+    leads.push(el);
+    svg.appendChild(el);
+  };
+  lead(
     createSvgEl('line', {
       x1: ox + P2.cx,
       y1: oy,
@@ -224,7 +229,7 @@ export function buildSlidingValve32Body(
       'stroke-width': 2,
     }),
   );
-  svg.appendChild(
+  lead(
     createSvgEl('line', {
       x1: ox + P1.cx,
       y1: oy + H,
@@ -234,7 +239,7 @@ export function buildSlidingValve32Body(
       'stroke-width': 2,
     }),
   );
-  svg.appendChild(
+  lead(
     createSvgEl('line', {
       x1: ox + P3.cx,
       y1: oy + H,
@@ -294,13 +299,18 @@ export function buildSlidingValve32Body(
     getSilencer: () => silencer3,
     rest: { x: ox, y: oy },
     enableCutaway(comp, actuator, pilot) {
-      const cut = drawValve32Cutaway(H, { x12: P2.cx, x3: P3.cx }, actuator);
+      const cut = drawValve32Cutaway(
+        H,
+        { x12: P2.cx, x3: P3.cx, lead: geo.arrowEdgeGap },
+        actuator,
+      );
       cut.el.setAttribute('transform', `translate(${ox},${oy})`);
       // Over the sliding symbol (hidden while this shows), under the ports.
       svg.insertBefore(cut.el, mover.nextSibling);
       // The symbol's sliding artwork goes; its ports and their numbers stay.
       const keep = (el: Element): boolean => el.classList.contains('port') || el.tagName === 'text';
-      const art = [...mover.children].filter((el) => !keep(el));
+      // ...and its lead lines into the ports go too: the cutaway's tubes run in instead.
+      const art = [...[...mover.children].filter((el) => !keep(el)), ...leads];
       followComponentView(comp.el, (view) =>
         view === 'cutaway' ? showView([cut.el], art) : showView(art, [cut.el]),
       );

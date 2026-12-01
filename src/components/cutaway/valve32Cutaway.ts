@@ -20,6 +20,8 @@ import {
   fill,
   placeRect,
   rect,
+  tube,
+  type Tube,
 } from './style';
 
 export type Valve32Port = '1' | '2' | '3';
@@ -47,7 +49,7 @@ export interface Valve32Cutaway {
 
 export function drawValve32Cutaway(
   bodyH: number,
-  ports: { x12: number; x3: number },
+  ports: { x12: number; x3: number; lead: number },
   actuator: Valve32Actuator,
 ): Valve32Cutaway {
   const g = createSvgEl('g', { class: 'cutaway' });
@@ -55,15 +57,13 @@ export function drawValve32Cutaway(
   const boreT = midY - 10;
   const boreH = 20;
 
-  const pilotLine = createSvgEl('line', {
-    x1: BODY_L,
-    y1: midY,
-    x2: BODY_L,
-    y2: midY,
-    stroke: '#111',
-    'stroke-width': 2,
-  });
-  if (actuator === 'pilot') g.appendChild(pilotLine);
+  // Tubes into the body: the pilot's (to its sliding port) and a short one at each port.
+  const pilotTube = actuator === 'pilot' ? tube(g, BODY_L, midY, BODY_L + 2, midY) : null;
+  const stubs: Record<Valve32Port, Tube> = {
+    '2': tube(g, ports.x12, -ports.lead, ports.x12, 2),
+    '1': tube(g, ports.x12, bodyH - 2, ports.x12, bodyH + ports.lead),
+    '3': tube(g, ports.x3, bodyH - 2, ports.x3, bodyH + ports.lead),
+  };
 
   rect(g, BODY_L, 0, BODY_R - BODY_L, bodyH, METAL, { stroke: EDGE, 'stroke-width': 1.5, rx: 3 });
   rect(g, BODY_R - 8, 0, 8, bodyH, METAL_DARK, { stroke: EDGE, 'stroke-width': 1 });
@@ -167,7 +167,9 @@ export function drawValve32Cutaway(
     }
     for (const o of openings) {
       fill(drillings.get(o.port)!, airColor(pressures(o.port), ventingPorts.has(o.port)));
+      stubs[o.port].set(pressures(o.port), ventingPorts.has(o.port));
     }
+    pilotTube?.set(pressures('pilot'));
   }
 
   function placeSpool(pushed: number): void {
@@ -204,7 +206,7 @@ export function drawValve32Cutaway(
       tint();
     },
     placePilot(x) {
-      setAttrIfChanged(pilotLine, 'x1', String(Math.min(x, BODY_L)));
+      pilotTube?.move(Math.min(x, BODY_L), midY, BODY_L + 2, midY);
     },
   };
 }

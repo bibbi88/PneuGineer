@@ -248,12 +248,14 @@ export function createCylinderSingle(compLayer: HTMLElement, x: number, y: numbe
   const g = createSvgEl('g', { transform: `translate(${geo.gx},${geo.gy})` });
   const { piston, rod, rodTip, spring, leadA, capPortX, rodPortX } = drawCylinderSingleBody(g, geo);
   // The cutaway view (app/componentView.ts): the cylinder in section, its spring in one chamber.
-  const symbolArt = [g.firstElementChild!, spring, piston, rod, rodTip];
+  // (Its lead line to port A goes too: the cutaway's tube runs in instead.)
+  const symbolArt = [...g.children];
   const cutaway = drawCylinderCutaway(
     geo.w,
     geo.h,
     { a: capPortX, b: null },
     { w: geo.rodTipWidth, h: geo.rodTipHeight },
+    geo.portMargin,
   );
   g.appendChild(cutaway.el);
   followComponentView(shell.el, (view) =>
