@@ -882,6 +882,30 @@ rect.wireHandle.wireStubHandle {
   stroke-width: 4;
 }
 
+/* Cutaway view: the lines as tubes (wires/tubeView.ts) - white inside when empty, red with air,
+   amber while exhausting (solid: dashes would break the tube's wall). */
+#connLayer.tubes .wire:not(.wireElectrical) {
+  stroke: #fff;
+  stroke-width: 6;
+  stroke-dasharray: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: url(#tubeWall);
+  animation: none;
+}
+
+#connLayer.tubes .wire.active:not(.wireElectrical) {
+  stroke: #e46a6a;
+}
+
+#connLayer.tubes .wire.exhausting:not(.wireElectrical) {
+  stroke: #f2b54a;
+}
+
+#connLayer.tubes .wire.selected:not(.wireElectrical) {
+  stroke: #9cc3ff;
+}
+
 .wireHit {
   stroke: transparent;
   stroke-width: 10;
