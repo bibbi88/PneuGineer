@@ -9,7 +9,7 @@
 #     https://github.com/bibbi88/PneuGineer/releases/latest/download/PneuGineer.html
 #     https://github.com/bibbi88/PneuGineer/releases/latest/download/PneuGineer-linux-x64.tar.gz
 #   (the last one is what the Flathub package installs - see flathub/README.md)
-# - pushing a version tag (git tag v26.1201.0 && git push origin v26.1201.0) makes a release of
+# - pushing a version tag (git tag v0.9.0 && git push origin v0.9.0) makes a release of
 #   its own, with that version - what Flathub packages (flathub/README.md).
 #
 # Can also be started by hand on any branch (Actions > Desktop apps > Run workflow); such runs
@@ -35,6 +35,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the tags, for the version (desktop-version.sh)
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -72,6 +74,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the tags, for the version (desktop-version.sh)
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -120,6 +124,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the tags, for the version (desktop-version.sh)
       - uses: actions/setup-node@v4
         with:
           node-version: 22

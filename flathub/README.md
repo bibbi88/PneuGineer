@@ -32,24 +32,24 @@ flatpak run io.github.bibbi88.PneuGineer
 
 ## Versions
 
-Builds from `main` are numbered `yy.mmdd.<build>` (`26.1119.14`), so each one is higher than
-the one before - what the installed Windows and AppImage apps compare when they look for an
-update (`.github/desktop-version.sh`). A release for Flathub is a tag in the same form, named
-after the day it's made, ending in `.0`: `v26.1201.0`. Tagged releases get a release page of their
-own, but aren't marked "latest": the download links and the apps' update check keep following
-`main`.
+Versions are `MAJOR.MINOR.BUILD`. Releases are tags that raise MINOR or MAJOR: `v0.9.0` first,
+then `v0.10.0` or `v1.0.0`... Builds from `main` in between keep the newest tag's MAJOR.MINOR and
+take the build number as the third part (`0.9.37`), so each is higher than the one before - what
+the installed Windows and AppImage apps compare when they look for an update
+(`.github/desktop-version.sh`). Tagged releases get a release page of their own, but aren't marked
+"latest": the download links and the apps' update check keep following `main`.
 
 ## Releasing a version
 
-1. Pick the version: today's date, `v<yy>.<month*100 + day>.0` - on 1 December 2026 that's
-   `v26.1201.0`.
-2. Add a `<release version="26.1201.0" date="2026-12-01">` entry at the top of `<releases>` in
-   the metainfo file, say in a line or two what's new, and merge to `main`.
-3. Tag it: `git tag v26.1201.0 && git push origin v26.1201.0`. The workflow makes a release of
+1. Pick the version: the newest tag with MINOR (or MAJOR) raised, e.g. `0.10.0` (the first is
+   `0.9.0`).
+2. Add a `<release version="0.10.0" date="…">` entry at the top of `<releases>` in the metainfo
+   file (with the tag's date), say in a line or two what's new, and merge to `main`.
+3. Tag it: `git tag v0.10.0 && git push origin v0.10.0`. The workflow makes a release of
    its own with `PneuGineer-linux-x64.tar.gz` (the desktop app takes the tag's version).
 4. In the manifest, set the archive's `url` to that release's file and its `sha256`
    (`sha256sum PneuGineer-linux-x64.tar.gz`), and the git source's `tag` to the new tag and its
-   `commit` to that tag's commit (`git rev-list -n 1 v26.1201.0`).
+   `commit` to that tag's commit (`git rev-list -n 1 v0.10.0`).
 
 ## Submitting to Flathub (the first time)
 

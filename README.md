@@ -104,11 +104,12 @@ Both are built by GitHub Actions ([`.github/workflows/desktop.yml`](.github/work
 from [`desktop/`](desktop/) - an Electron shell around the built `dist/index.html` - on every push
 to `main`, into the [latest release](https://github.com/bibbi88/PneuGineer/releases/latest). The
 links above always fetch the newest. For a numbered release of its own (what Flathub packages),
-push a version tag named after the day, in the same form as the builds' versions:
+push a version tag raising MINOR or MAJOR (builds from `main` in between are numbered
+`MAJOR.MINOR.<build>`, e.g. `0.9.37`):
 
 ```bash
-git tag v26.1201.0
-git push origin v26.1201.0
+git tag v0.9.0
+git push origin v0.9.0
 ```
 
 The workflow can also be run by hand on any branch (**Actions → Desktop apps → Run workflow**);
