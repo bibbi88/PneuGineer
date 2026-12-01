@@ -2,6 +2,8 @@ import type { Component, PortConnection } from '../core/types';
 import { uid } from '../core/ids';
 import { buildComponentShell, createSvgEl, createPort } from './shared/svgHelpers';
 import { drawBallCheckSymbol } from './shared/checkValveSymbol';
+import { attachCutaway, ease, symbolArtIn } from './cutaway/attach';
+import { drawBallCheck, drawInlineBody } from './cutaway/inline';
 
 export const CHECK_VALVE_TYPE = 'checkValve';
 
@@ -162,6 +164,36 @@ export function createCheckValve(compLayer: HTMLElement, x: number, y: number): 
     getBounds: shell.getBounds,
     setSelected: shell.setSelected,
   };
+
+  // The cutaway view: a ball held on its seat by a spring, pushed off by air from IN.
+  const art = symbolArtIn(g);
+  const cutBody = drawInlineBody({
+    portX: IN.cx,
+    topY: OUT.cy,
+    bottomY: IN.cy,
+    bodyTop: OUT.cy + 8,
+    bodyBottom: IN.cy - 8,
+    halfW: 18,
+    passageW: 16,
+  });
+  const ball = drawBallCheck(cutBody, cutBody.midY + 6);
+  let lift = 0;
+  attachCutaway(
+    comp,
+    g,
+    {
+      el: cutBody.g,
+      update(dt, ctx) {
+        const pIn = ctx?.pressureAt('IN') ?? 0;
+        const pOut = ctx?.pressureAt('OUT') ?? 0;
+        // Off its seat while air comes up from IN (not when OUT holds the higher pressure).
+        lift = ease(lift, ctx && pIn > 0.05 && pIn >= pOut - 0.02 ? 1 : 0, ctx ? dt : 0, 12);
+        ball.set(lift);
+        cutBody.setAir(pIn, pOut);
+      },
+    },
+    art,
+  );
 
   return comp;
 }

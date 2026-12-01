@@ -1,5 +1,7 @@
 import type { Component, ConductivityContext, PortConnection } from '../core/types';
 import { uid } from '../core/ids';
+import { attachCutaway, symbolArtIn } from './cutaway/attach';
+import { drawShuttleCutaway } from './cutaway/shuttleCutaway';
 import { buildComponentShell, createSvgEl, createLabeledPort } from './shared/svgHelpers';
 import { andValveFlowRule } from './shared/shuttle';
 
@@ -156,6 +158,18 @@ export function createAndValve(compLayer: HTMLElement, x: number, y: number): Co
     getBounds: shell.getBounds,
     setSelected: shell.setSelected,
   };
+
+  // The cutaway view: the two-pressure shuttle in its bore.
+  attachCutaway(
+    comp,
+    g,
+    drawShuttleCutaway(
+      'and',
+      { x: geo.husX, y: geo.husY, w: geo.husW, h: geo.husH },
+      { a: A, b: B, out: OUT },
+    ),
+    symbolArtIn(g),
+  );
 
   return comp;
 }

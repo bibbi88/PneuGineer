@@ -1,6 +1,8 @@
 import type { Component, ConductivityContext, PortConnection } from '../core/types';
 import { listenWindow } from '../app/componentLifetime';
 import { uid } from '../core/ids';
+import { attachValve52Cutaway } from './cutaway/valve52Attach';
+import type { Valve52EndKind } from './cutaway/valve52Cutaway';
 import { buildComponentShell, createSvgEl } from './shared/svgHelpers';
 import { appState } from '../app/AppState';
 import { Modes } from '../app/modes';
@@ -311,6 +313,16 @@ export function createValve52Configurable(compLayer: HTMLElement, x: number, y: 
 
   drawActuators();
   applyState();
+  // The cutaway view: the spool, and each end's actuator as the real part.
+  const endKind = (a: Actuator): Valve52EndKind => (a === 'button' ? 'manual' : a);
+  attachValve52Cutaway(comp, svg, geo, gInner, {
+    state: () => state,
+    ends: () => [
+      { kind: endKind(left), on: state === 0 },
+      { kind: endKind(right), on: state === 1 && right !== 'spring' },
+    ],
+  });
+
   return comp;
 }
 

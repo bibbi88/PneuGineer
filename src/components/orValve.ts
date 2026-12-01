@@ -1,5 +1,7 @@
 import type { Component, ConductivityContext, PortConnection } from '../core/types';
 import { uid } from '../core/ids';
+import { attachCutaway, symbolArtIn } from './cutaway/attach';
+import { drawShuttleCutaway } from './cutaway/shuttleCutaway';
 import { buildComponentShell, createSvgEl, createLabeledPort } from './shared/svgHelpers';
 import { orValveFlowRule } from './shared/shuttle';
 
@@ -167,6 +169,18 @@ export function createOrValve(compLayer: HTMLElement, x: number, y: number): Com
     getBounds: shell.getBounds,
     setSelected: shell.setSelected,
   };
+
+  // The cutaway view: the shuttle ball in its bore.
+  attachCutaway(
+    comp,
+    g,
+    drawShuttleCutaway(
+      'or',
+      { x: geo.husX, y: geo.husY, w: geo.husW, h: geo.husH },
+      { a: A, b: B, out: OUT },
+    ),
+    symbolArtIn(g),
+  );
 
   return comp;
 }

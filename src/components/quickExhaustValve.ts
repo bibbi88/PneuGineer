@@ -1,5 +1,7 @@
 import type { Component, ConductivityContext, PortConnection, SimStepContext } from '../core/types';
 import { uid } from '../core/ids';
+import { attachCutaway, symbolArtIn } from './cutaway/attach';
+import { drawQevCutaway } from './cutaway/qevCutaway';
 import { buildComponentShell, createPort, createPortLabel, createSvgEl } from './shared/svgHelpers';
 
 export const QUICK_EXHAUST_VALVE_TYPE = 'quickExhaustValve';
@@ -324,6 +326,21 @@ export function createQuickExhaustValve(compLayer: HTMLElement, x: number, y: nu
     getBounds: shell.getBounds,
     setSelected: shell.setSelected,
   };
+
+  // The cutaway view: the disc that sends air on to 2, or straight out through 3.
+  attachCutaway(
+    comp,
+    g,
+    drawQevCutaway({
+      housingX: geo.housingX,
+      housingW: geo.housingW,
+      cy: geo.housingCenterY,
+      p1: p['1'],
+      p2: p['2'],
+      p3: p['3'],
+    }),
+    symbolArtIn(g),
+  );
 
   return comp;
 }

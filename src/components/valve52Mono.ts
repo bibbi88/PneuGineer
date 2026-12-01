@@ -1,5 +1,6 @@
 import type { Component, ConductivityContext, PortConnection, PortDef } from '../core/types';
 import { uid } from '../core/ids';
+import { attachValve52Cutaway } from './cutaway/valve52Attach';
 import {
   buildComponentShell,
   createSvgEl,
@@ -421,6 +422,15 @@ export function createValve52Mono(compLayer: HTMLElement, x: number, y: number):
     getBounds: shell.getBounds,
     setSelected: shell.setSelected,
   };
+
+  // The cutaway view: the spool, piloted over against its return spring.
+  attachValve52Cutaway(comp, svg, geo, gInner, {
+    state: () => state,
+    ends: () => [
+      { kind: 'air', on: state === 0 },
+      { kind: 'spring', on: false },
+    ],
+  });
 
   return comp;
 }

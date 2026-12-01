@@ -1,6 +1,8 @@
 import type { Component, FlowVisualContext, PortConnection, PortKey } from '../core/types';
 import { uid } from '../core/ids';
 import { buildComponentShell, createPort, createSvgEl } from './shared/svgHelpers';
+import { attachCutaway, ease, symbolArtIn } from './cutaway/attach';
+import { drawBallCheck, drawInlineBody, drawNeedle, passage } from './cutaway/inline';
 
 export const ONE_WAY_FLOW_CONTROL_VALVE_TYPE = 'oneWayFlowControlValve';
 
@@ -297,6 +299,54 @@ export function createOneWayFlowControlValve(
     getBounds: shell.getBounds,
     setSelected: shell.setSelected,
   };
+
+  // The cutaway view: the throttling needle in one passage, a ball check in the other - air
+  // from IN lifts the ball and goes round freely; back from OUT it has to squeeze past the needle.
+  const art = symbolArtIn(g);
+  const branchX = geo.branchX;
+  const cutBody = drawInlineBody({
+    portX,
+    topY,
+    bottomY,
+    bodyTop: topY + 12,
+    bodyBottom: bottomY - 12,
+    halfW: 14,
+    extendRight: branchX - portX,
+  });
+  const needle = drawNeedle(cutBody, cutBody.midY, true);
+  const gT = cutBody.bodyTop + 4;
+  const gB = cutBody.bodyBottom - 10;
+  // Galleries joining the two passages: along the bottom from IN, along the top to OUT.
+  const lowGallery = passage(cutBody, portX, gB, branchX - portX, 6);
+  const highGallery = passage(cutBody, portX, gT, branchX - portX, 6);
+  const branchLow = passage(cutBody, branchX - 8, cutBody.midY, 16, gB + 6 - cutBody.midY);
+  const branchHigh = passage(cutBody, branchX - 8, gT, 16, cutBody.midY - gT);
+  const check = drawBallCheck(
+    { ...cutBody, left: branchX - 8, right: branchX + 8 },
+    cutBody.midY + 6,
+    branchX,
+  );
+  let lift = 0;
+  attachCutaway(
+    comp,
+    g,
+    {
+      el: cutBody.g,
+      update(dt, ctx) {
+        const pIn = ctx?.pressureAt('IN') ?? 0;
+        const pOut = ctx?.pressureAt('OUT') ?? 0;
+        needle.set(flowPct / 100);
+        lift = ease(lift, ctx && pIn > 0.05 && pIn >= pOut - 0.02 ? 1 : 0, ctx ? dt : 0, 12);
+        check.set(lift);
+        cutBody.setAir(pIn, pOut);
+        lowGallery.set(pIn);
+        branchLow.set(pIn);
+        highGallery.set(pOut);
+        branchHigh.set(pOut);
+      },
+    },
+    art,
+  );
 
   return comp;
 }

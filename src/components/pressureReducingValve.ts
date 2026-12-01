@@ -1,5 +1,7 @@
 import type { Component, FlowVisualContext, PortConnection, PortKey } from '../core/types';
 import { uid } from '../core/ids';
+import { attachCutaway, ease, symbolArtIn } from './cutaway/attach';
+import { drawInlineBody, drawRegulatorParts } from './cutaway/inline';
 import { buildComponentShell, createPort, createSvgEl } from './shared/svgHelpers';
 import { addSpringZigzag, SPRING_DEFAULT_GEOMETRY } from './shared/spring';
 import { SOURCE_PRESSURE } from '../sim/constants';
@@ -294,6 +296,39 @@ export function createPressureReducingValve(
     getBounds: shell.getBounds,
     setSelected: shell.setSelected,
   };
+
+  // The cutaway view: the poppet held open by the set spring until the outlet pressure, under
+  // the diaphragm, pushes it shut.
+  const art = symbolArtIn(g);
+  const cutBody = drawInlineBody({
+    portX,
+    topY,
+    bottomY,
+    bodyTop: topY + 22,
+    bodyBottom: bottomY - 14,
+    halfW: 14,
+    extendRight: 24,
+    passageW: 12,
+  });
+  const reg = drawRegulatorParts(cutBody);
+  let open = 1;
+  attachCutaway(
+    comp,
+    g,
+    {
+      el: cutBody.g,
+      update(dt, ctx) {
+        const pIn = ctx?.pressureAt('IN') ?? 0;
+        const pOut = ctx?.pressureAt('OUT') ?? 0;
+        // Open while the outlet is below the set pressure, closing over the last half bar.
+        const target = Math.max(0, Math.min(1, (outletPressure - pOut) / 0.5));
+        open = ctx ? ease(open, target, dt, 8) : 1;
+        reg.set(open, pOut, outletPressure);
+        cutBody.setAir(pIn, pOut);
+      },
+    },
+    art,
+  );
 
   return comp;
 }

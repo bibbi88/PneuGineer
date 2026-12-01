@@ -52,6 +52,15 @@ export interface Valve52Cutaway {
   setAir(bar: (port: Valve52Port | '12' | '14') => number): void;
   /** Where the (sliding) pilot ports are, in these coordinates. */
   placePilots(x14: number, x12: number): void;
+  /** What works each end (14 on the left, 12 on the right) and whether it's pushing now: air
+   * on a pilot (the default), a solenoid, a spring, a button or a roller. */
+  setEnds(left: Valve52End, right: Valve52End): void;
+}
+
+export type Valve52EndKind = 'air' | 'solenoid' | 'spring' | 'manual' | 'roller';
+export interface Valve52End {
+  kind: Valve52EndKind;
+  on: boolean;
 }
 
 export function drawValve52Cutaway(cellH: number): Valve52Cutaway {
@@ -110,6 +119,91 @@ export function drawValve52Cutaway(cellH: number): Valve52Cutaway {
     rect(g, 0, boreT + 0.5, LAND_W, boreH - 1, METAL_DARK, { stroke: EDGE, 'stroke-width': 1 }),
   );
 
+  // The end actuators: drawn outside the end caps (a coil, a button, a roller), or a spring in
+  // the end chamber. Air pilots are the pilot lines above.
+  const endsG = createSvgEl('g');
+  g.appendChild(endsG);
+  const springL = createSvgEl('polyline', {
+    points: '',
+    fill: 'none',
+    stroke: EDGE,
+    'stroke-width': 1.25,
+  });
+  const springR = createSvgEl('polyline', {
+    points: '',
+    fill: 'none',
+    stroke: EDGE,
+    'stroke-width': 1.25,
+  });
+  g.append(springL, springR);
+  let ends: [Valve52End, Valve52End] = [
+    { kind: 'air', on: false },
+    { kind: 'air', on: false },
+  ];
+  function zig(x0: number, x1: number): string {
+    const n = 6;
+    const pts: string[] = [];
+    for (let k = 0; k <= n; k++) {
+      const x = x0 + ((x1 - x0) * k) / n;
+      const y = k === 0 || k === n ? cellH / 2 : cellH / 2 + (k % 2 ? -7 : 7);
+      pts.push(`${x.toFixed(1)},${y}`);
+    }
+    return pts.join(' ');
+  }
+  function drawEnds(): void {
+    endsG.replaceChildren();
+    const cy = cellH / 2;
+    ends.forEach((end, i) => {
+      const left = i === 0;
+      const edge = left ? BODY_L : BODY_R;
+      const out = left ? -1 : 1;
+      if (end.kind === 'solenoid') {
+        // The coil, lit while energized, with its plunger into the end cap.
+        rect(endsG, left ? edge - 20 : edge, cy - 13, 20, 26, end.on ? '#f2c94c' : '#b7bdc6', {
+          stroke: EDGE,
+          'stroke-width': 1.25,
+          rx: 2,
+        });
+        for (let k = 1; k < 5; k++) {
+          const x = left ? edge - 20 + k * 4 : edge + k * 4;
+          endsG.appendChild(
+            createSvgEl('line', {
+              x1: x,
+              y1: cy - 13,
+              x2: x,
+              y2: cy + 13,
+              stroke: EDGE,
+              'stroke-width': 0.6,
+            }),
+          );
+        }
+      } else if (end.kind === 'manual') {
+        rect(endsG, left ? edge - 14 : edge + 6, cy - 11, 8, 22, '#2f9e44', {
+          stroke: EDGE,
+          'stroke-width': 1,
+          rx: 3,
+        });
+        rect(endsG, left ? edge - 6 : edge, cy - 2, 6, 4, CHROME, {
+          stroke: EDGE,
+          'stroke-width': 0.75,
+        });
+      } else if (end.kind === 'roller') {
+        endsG.appendChild(
+          createSvgEl('circle', {
+            cx: edge + out * 9,
+            cy,
+            r: 6,
+            fill: '#e5e7eb',
+            stroke: EDGE,
+            'stroke-width': 1.25,
+          }),
+        );
+      }
+    });
+    line14.style.display = ends[0].kind === 'air' ? '' : 'none';
+    line12.style.display = ends[1].kind === 'air' ? '' : 'none';
+  }
+
   let landX = LANDS_RIGHT.slice();
   let pressures: (port: Valve52Port | '12' | '14') => number = () => 0;
 
@@ -123,8 +217,8 @@ export function drawValve52Cutaway(cellH: number): Valve52Cutaway {
       placeRect(spaces[i]!, left, right - left);
       let bar = 0;
       let venting = false;
-      if (i === 0) bar = pressures('14');
-      else if (i === spaces.length - 1) bar = pressures('12');
+      if (i === 0) bar = ends[0].kind === 'air' ? pressures('14') : 0;
+      else if (i === spaces.length - 1) bar = ends[1].kind === 'air' ? pressures('12') : 0;
       else {
         for (const o of OPENINGS) {
           if (o.bore > edges[i]! && o.bore < edges[i + 1]!) {
@@ -152,7 +246,21 @@ export function drawValve52Cutaway(cellH: number): Valve52Cutaway {
       landX = LANDS_RIGHT.map((x) => x - (1 - right) * PITCH);
       landX.forEach((x, i) => placeRect(lands[i]!, x - LAND_W / 2, LAND_W));
       placeRect(stem, landX[0]!, landX[landX.length - 1]! - landX[0]!);
+      // A return spring sits in its end chamber, between the end cap and the spool.
+      const first = landX[0]! - LAND_W / 2;
+      const last = landX[landX.length - 1]! + LAND_W / 2;
+      setAttrIfChanged(springL, 'points', ends[0].kind === 'spring' ? zig(BORE_L, first) : '');
+      setAttrIfChanged(springR, 'points', ends[1].kind === 'spring' ? zig(last, BORE_R) : '');
       tint();
+    },
+    setEnds(left, right) {
+      const changed =
+        left.kind !== ends[0].kind ||
+        right.kind !== ends[1].kind ||
+        left.on !== ends[0].on ||
+        right.on !== ends[1].on;
+      ends = [left, right];
+      if (changed) drawEnds();
     },
     setAir(bar) {
       pressures = bar;

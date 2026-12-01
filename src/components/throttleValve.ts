@@ -1,6 +1,8 @@
 import type { Component, FlowVisualContext, PortConnection } from '../core/types';
 import { uid } from '../core/ids';
 import { buildComponentShell, createPort, createSvgEl } from './shared/svgHelpers';
+import { attachCutaway, symbolArtIn } from './cutaway/attach';
+import { drawInlineBody, drawNeedle } from './cutaway/inline';
 import { createSilencerSymbol, setSilencerState, type SilencerOption } from './shared/silencer';
 
 export const THROTTLE_VALVE_TYPE = 'throttleValve';
@@ -211,6 +213,30 @@ export function createThrottleValve(compLayer: HTMLElement, x: number, y: number
     getBounds: shell.getBounds,
     setSelected: shell.setSelected,
   };
+
+  // The cutaway view: a needle screwed across the passage, as far as the setting closes it.
+  const art = symbolArtIn(g);
+  const cutBody = drawInlineBody({
+    portX,
+    topY,
+    bottomY,
+    bodyTop: topY + 12,
+    bodyBottom: bottomY - 12,
+    halfW: 18,
+  });
+  const needle = drawNeedle(cutBody, cutBody.midY);
+  attachCutaway(
+    comp,
+    g,
+    {
+      el: cutBody.g,
+      update(_dt, ctx) {
+        needle.set(flowPct / 100);
+        cutBody.setAir(ctx?.pressureAt('IN') ?? 0, ctx?.pressureAt('OUT') ?? 0);
+      },
+    },
+    art,
+  );
 
   return comp;
 }
