@@ -1,5 +1,6 @@
 import type { Component, PortConnection, PortDef, SimStepContext } from '../core/types';
 import { uid } from '../core/ids';
+import { sequenceExtra } from './cutaway/valve32Extras';
 import { buildComponentShell, createLabeledPort, createSvgEl } from './shared/svgHelpers';
 import {
   buildSlidingValve32Body,
@@ -330,6 +331,25 @@ export function createPressureSequenceValve(
 
   valve.setActive(false);
   show();
+
+  // The cutaway view: the valve, piloted once the signal on 12 lifts the stage's piston against
+  // its set spring.
+  valve.enableCutaway(
+    comp,
+    'pilot',
+    undefined,
+    sequenceExtra(
+      {
+        x: geo.stageX,
+        portY: geo.portY,
+        top: geo.stageTop,
+        bottom: geo.stageBottom,
+        halfW: geo.stageHalfW,
+      },
+      () => setPressure,
+      () => active,
+    ),
+  );
 
   return comp;
 }

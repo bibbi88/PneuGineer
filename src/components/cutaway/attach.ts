@@ -58,7 +58,18 @@ export function attachCutaway(
   const stepModel = comp.step?.bind(comp);
   comp.step = (dt: number, ctx: SimStepContext): void => {
     stepModel?.(dt, ctx);
-    cut.update(dt, ctx);
+    cut.update(dt, safeCtx(ctx));
+  };
+}
+
+/** `ctx` with a pressure lookup even where the caller gave none (tests stepping a component on
+ * its own): the cutaway reads every port's pressure, the component itself may not. */
+export function safeCtx(ctx: SimStepContext): SimStepContext {
+  if (typeof ctx.pressureAt === 'function' && typeof ctx.isPressurized === 'function') return ctx;
+  return {
+    ...ctx,
+    pressureAt: typeof ctx.pressureAt === 'function' ? ctx.pressureAt : () => 0,
+    isPressurized: typeof ctx.isPressurized === 'function' ? ctx.isPressurized : () => false,
   };
 }
 

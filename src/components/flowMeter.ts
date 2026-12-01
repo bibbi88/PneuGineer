@@ -1,6 +1,8 @@
 import type { Component, PortConnection, Probe, SimStepContext } from '../core/types';
 import { cleanZero } from './cylinderProbes';
 import { uid } from '../core/ids';
+import { attachCutaway, symbolArtIn } from './cutaway/attach';
+import { drawInlineBody } from './cutaway/inline';
 import { buildComponentShell, createPort, createSvgEl } from './shared/svgHelpers';
 import { flowThrough } from '../sim/flowNetwork';
 import { toNormalLitresPerMinute } from '../sim/flowModel';
@@ -165,6 +167,46 @@ export function createFlowMeter(compLayer: HTMLElement, x: number, y: number): C
     getBounds: shell.getBounds,
     setSelected: shell.setSelected,
   };
+
+  // The cutaway view: a rotameter - a float lifted up a tapered tube by the air going through,
+  // the higher the more flow (full height at 100 Nl/min).
+  const art = symbolArtIn(g);
+  const meter = drawInlineBody({
+    portX: PORT_X,
+    topY,
+    bottomY,
+    bodyTop: cy - RADIUS - 4,
+    bodyBottom: cy + RADIUS + 4,
+    halfW: 14,
+    passageW: 12,
+  });
+  const float = createSvgEl('rect', {
+    x: PORT_X - 5,
+    y: 0,
+    width: 10,
+    height: 5,
+    rx: 1.5,
+    fill: '#f59f00',
+    stroke: '#374151',
+    'stroke-width': 1,
+  });
+  meter.g.appendChild(float);
+  attachCutaway(
+    comp,
+    g,
+    {
+      el: meter.g,
+      update(_dt, ctx) {
+        const q = ctx ? Math.abs(comp.probes?.()[0]?.value ?? 0) : 0;
+        const lift = Math.min(1, q / 100);
+        const low = meter.bodyBottom - 8;
+        const high = meter.bodyTop + 3;
+        float.setAttribute('y', (low - lift * (low - high)).toFixed(1));
+        meter.setAir(ctx?.pressureAt('IN') ?? 0, ctx?.pressureAt('OUT') ?? 0);
+      },
+    },
+    art,
+  );
 
   return comp;
 }

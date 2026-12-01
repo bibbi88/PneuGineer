@@ -1,6 +1,8 @@
 import type { Component, PortConnection, Probe, SimStepContext } from '../core/types';
 import { cleanZero } from './cylinderProbes';
 import { uid } from '../core/ids';
+import { attachCutaway, symbolArtIn } from './cutaway/attach';
+import { AIR_EMPTY, EDGE, METAL, airColor, fill, rect, tube } from './cutaway/style';
 import { buildComponentShell, createSvgEl, createPort } from './shared/svgHelpers';
 import { flowSupplyRate } from '../sim/flowNetwork';
 import { toNormalLitresPerMinute } from '../sim/flowModel';
@@ -175,6 +177,41 @@ export function createSource(compLayer: HTMLElement, x: number, y: number): Comp
     getBounds: shell.getBounds,
     setSelected: shell.setSelected,
   };
+
+  // The cutaway view: the supply as an air receiver - a tank at supply pressure while the
+  // simulation runs - with its outlet tube up to the port.
+  const art = symbolArtIn(g);
+  const tank = createSvgEl('g', { class: 'cutaway' });
+  const outlet = tube(tank, cx, portY, cx, geo.cy - geo.r + 2);
+  rect(tank, cx - geo.r - 2, geo.cy - geo.r, geo.r * 2 + 4, geo.r * 2, METAL, {
+    stroke: EDGE,
+    'stroke-width': 1.5,
+    rx: 8,
+  });
+  const air = rect(
+    tank,
+    cx - geo.r + 2,
+    geo.cy - geo.r + 4,
+    geo.r * 2 - 4,
+    geo.r * 2 - 8,
+    AIR_EMPTY,
+    {
+      rx: 5,
+    },
+  );
+  attachCutaway(
+    comp,
+    g,
+    {
+      el: tank,
+      update(_dt, ctx) {
+        const bar = ctx?.pressureAt('OUT') ?? 0;
+        outlet.set(bar);
+        fill(air, airColor(bar));
+      },
+    },
+    art,
+  );
 
   return comp;
 }

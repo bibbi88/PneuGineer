@@ -4,6 +4,7 @@ import type { Component, PortDef, SimStepContext } from '../../core/types';
 import { drawValve32Cutaway, type Valve32Actuator } from '../cutaway/valve32Cutaway';
 import { showView } from '../cutaway/style';
 import { followComponentView } from '../../app/componentView';
+import { safeCtx } from '../cutaway/attach';
 import { appState } from '../../app/AppState';
 import { Modes } from '../../app/modes';
 
@@ -78,7 +79,25 @@ export interface SlidingValve32Body {
   /** Gives the valve a cutaway (app/componentView.ts) with this actuator - push button, roller
    * or air pilot (`pilot`, its port). Call once `comp` is built: its step() then also animates
    * the cutaway. */
-  enableCutaway(comp: Component, actuator: Valve32Actuator, pilot?: PortDef): void;
+  enableCutaway(
+    comp: Component,
+    actuator: Valve32Actuator,
+    pilot?: PortDef,
+    extra?: CutawayExtra,
+  ): void;
+}
+
+/** A valve's own working parts beside the 3/2 body in its cutaway - a timer's reservoir, a
+ * counter's drum, a sequence valve's pilot stage - drawn into `g` (the body's coordinates: the
+ * body from x 30, the actuator side to its left). */
+export interface CutawayExtra {
+  draw(g: SVGGElement): {
+    /** After a step (`ctx`), or at rest (null). `shift`: how far the symbol (and the ports on
+     * it) has slid - 0 at rest. */
+    update(ctx: SimStepContext | null, shift: number): void;
+  };
+  /** The pressure in the pilot chamber, instead of the pilot port's. */
+  pilotBar?(ctx: SimStepContext): number;
 }
 
 function tBlock(
@@ -298,7 +317,7 @@ export function buildSlidingValve32Body(
     setSilencer,
     getSilencer: () => silencer3,
     rest: { x: ox, y: oy },
-    enableCutaway(comp, actuator, pilot) {
+    enableCutaway(comp, actuator, pilot, extra) {
       const cut = drawValve32Cutaway(
         H,
         { x12: P2.cx, x3: P3.cx, lead: geo.arrowEdgeGap },
@@ -307,6 +326,8 @@ export function buildSlidingValve32Body(
       cut.el.setAttribute('transform', `translate(${ox},${oy})`);
       // Over the sliding symbol (hidden while this shows), under the ports.
       svg.insertBefore(cut.el, mover.nextSibling);
+      const parts = extra?.draw(cut.el);
+      const shiftNow = (): number => (activeNow ? midX : 0);
       // The symbol's sliding artwork goes; its ports and their numbers stay.
       const keep = (el: Element): boolean => el.classList.contains('port') || el.tagName === 'text';
       // ...and its lead lines into the ports go too: the cutaway's tubes run in instead.
@@ -321,6 +342,7 @@ export function buildSlidingValve32Body(
         spool = activeNow ? 1 : 0;
         cut.placeSpool(spool);
         if (pilot) cut.placePilot(pilotX());
+        parts?.update(null, shiftNow());
       };
       cutawayActive = () => {
         if (pilot) cut.placePilot(pilotX());
@@ -334,9 +356,14 @@ export function buildSlidingValve32Body(
         cut.setAir(() => 0);
         snap();
       }, comp.el);
+      // A setting changed (a preset, a delay...): shown at once.
+      appState.onChange(() => {
+        if (appState.mode === Modes.STOP) parts?.update(null, shiftNow());
+      }, comp.el);
       const stepModel = comp.step?.bind(comp);
-      comp.step = (dt: number, ctx: SimStepContext): void => {
-        stepModel?.(dt, ctx);
+      comp.step = (dt: number, given: SimStepContext): void => {
+        stepModel?.(dt, given);
+        const ctx = safeCtx(given);
         const target = activeNow ? 1 : 0;
         if (spool !== target) {
           const d = target - spool;
@@ -344,8 +371,15 @@ export function buildSlidingValve32Body(
           cut.placeSpool(spool);
         }
         cut.setAir((p) =>
-          p === 'pilot' ? (pilot ? ctx.pressureAt(pilot.key) : 0) : ctx.pressureAt(p),
+          p === 'pilot'
+            ? extra?.pilotBar
+              ? extra.pilotBar(ctx)
+              : pilot
+                ? ctx.pressureAt(pilot.key)
+                : 0
+            : ctx.pressureAt(p),
         );
+        parts?.update(ctx, shiftNow());
       };
     },
   };

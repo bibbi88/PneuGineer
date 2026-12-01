@@ -1,5 +1,6 @@
 import type { Component, PortConnection, SimStepContext } from '../core/types';
 import { uid } from '../core/ids';
+import { timerExtra } from './cutaway/valve32Extras';
 import { buildComponentShell, createSvgEl, createPort } from './shared/svgHelpers';
 import {
   buildSlidingValve32Body,
@@ -450,6 +451,25 @@ export function createTimeDelayValve(compLayer: HTMLElement, x: number, y: numbe
 
   valve.setSwapped(normallyOpen);
   valve.setActive(false);
+
+  // The cutaway view: the valve, piloted from a reservoir filled through a throttle - the
+  // longer the delay, the further the needle is screwed in.
+  valve.enableCutaway(
+    comp,
+    'pilot',
+    undefined,
+    timerExtra(
+      geo.pilotPortX,
+      (ctx) => {
+        if (!ctx) return 0;
+        if (ctx.flowMode) return Math.max(0, (reservoir - P_ATM) / BAR);
+        const full = Math.min(1, timer / Math.max(delaySec, 0.01));
+        if (offDelay) return active ? 6 * (1 - (ctx.isPressurized('12') ? 0 : full)) : 0;
+        return ctx.isPressurized('12') ? 6 * full : 0;
+      },
+      () => 1 / (1 + delaySec),
+    ),
+  );
 
   return comp;
 }

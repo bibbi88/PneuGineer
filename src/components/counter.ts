@@ -1,5 +1,6 @@
 import type { Component, PortConnection, SimStepContext } from '../core/types';
 import { uid } from '../core/ids';
+import { counterExtra } from './cutaway/valve32Extras';
 import { buildComponentShell, createPort, createSvgEl } from './shared/svgHelpers';
 import {
   buildSlidingValve32Body,
@@ -199,5 +200,17 @@ export function createCounter(compLayer: HTMLElement, x: number, y: number): Com
   };
 
   draw();
+  // The cutaway view: the valve, switched by the counting drum once it reaches the preset.
+  valve.enableCutaway(
+    comp,
+    'pilot',
+    undefined,
+    counterExtra(
+      { zX: PORT_Z_X, yX: PORT_Y_X, yY: PORT_Y_Y },
+      () => count,
+      () => preset,
+    ),
+  );
+
   return comp;
 }
