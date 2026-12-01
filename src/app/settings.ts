@@ -21,6 +21,8 @@ export interface Settings {
   /** The simulation model: flow (pressures, throttles, loads) or the older logic model (a line
    * has air or it has not), kept for a while as an option. */
   simulationModel: 'flow' | 'logic';
+  /** Components drawn as ISO symbols, or as cutaways of the real parts (app/componentView.ts). */
+  componentView: 'symbol' | 'cutaway';
 }
 
 const STORAGE_KEY = 'pneugineer.settings';
@@ -33,6 +35,7 @@ const DEFAULTS: Settings = {
   checkUpdates: true,
   toolbarStyle: 'text',
   simulationModel: 'flow',
+  componentView: 'symbol',
 };
 
 let settings: Settings = load();
@@ -51,6 +54,7 @@ function load(): Settings {
         typeof saved.checkUpdates === 'boolean' ? saved.checkUpdates : DEFAULTS.checkUpdates,
       toolbarStyle: saved.toolbarStyle === 'icons' ? 'icons' : DEFAULTS.toolbarStyle,
       simulationModel: saved.simulationModel === 'logic' ? 'logic' : DEFAULTS.simulationModel,
+      componentView: saved.componentView === 'cutaway' ? 'cutaway' : DEFAULTS.componentView,
     };
   } catch {
     return { ...DEFAULTS };

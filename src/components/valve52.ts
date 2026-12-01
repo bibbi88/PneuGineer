@@ -1,4 +1,13 @@
-import type { Component, ConductivityContext, PortConnection, PortDef } from '../core/types';
+import type {
+  Component,
+  ConductivityContext,
+  PortConnection,
+  PortDef,
+  SimStepContext,
+} from '../core/types';
+import { drawValve52Cutaway } from './cutaway/valve52Cutaway';
+import { showView } from './cutaway/style';
+import { followComponentView } from '../app/componentView';
 import { uid } from '../core/ids';
 import {
   buildComponentShell,
@@ -13,6 +22,9 @@ import { Modes } from '../app/modes';
 import { createSilencerSymbol, setSilencerState, type SilencerOption } from './shared/silencer';
 
 export const VALVE_52_TYPE = 'valve52';
+
+/** Seconds the cutaway's spool takes to slide from one side to the other. */
+const SPOOL_TRAVEL_S = 0.1;
 
 // ===== Geometry, ported 1:1 from the original app's two-cell sliding 5/2 symbol =====
 export interface Valve52Geometry {
@@ -390,10 +402,42 @@ export function createValve52(compLayer: HTMLElement, x: number, y: number): Com
   function setShift(shift: number): void {
     gInner.setAttribute('transform', `translate(${geo.gx0 + shift},${geo.gy0})`);
   }
+  // The cutaway view (app/componentView.ts): the valve in section, its spool pushed one way or
+  // the other - fixed in the housing's place, under the symbol's (hidden) cells.
+  const cutaway = drawValve52Cutaway(geo.h0);
+  cutaway.el.setAttribute('transform', `translate(${geo.gx0},${geo.gy0})`);
+  svg.insertBefore(cutaway.el, svg.firstChild);
+  const isPilotArt = (el: Element): boolean => el === port14.el || el === port12.el;
+  const symbolArt = [
+    gSlide,
+    ...[...gInner.querySelectorAll(':scope > g > *')].filter(
+      (el) => !isPilotArt(el) && el.tagName !== 'text',
+    ),
+  ];
+  followComponentView(shell.el, (view) =>
+    view === 'cutaway' ? showView([cutaway.el], symbolArt) : showView(symbolArt, [cutaway.el]),
+  );
+  const pilotReach = geo.pilotLinkGap + geo.pilotPortOffset;
+  /** Where the spool is drawn: 1 pushed right (state 0, pilot 14), 0 left; eased while running. */
+  let spool = 0;
+  const spoolTarget = (): number => (state === 0 ? 1 : 0);
+
   function applyState(): void {
-    setShift(state === 0 ? 0 : -midX);
+    const shift = state === 0 ? 0 : -midX;
+    setShift(shift);
+    cutaway.placePilots(shift - pilotReach, shift + geo.w0 * 2 + pilotReach);
+    // Snaps there while stopped; while simulating, step() slides it across.
+    if (appState.mode === Modes.STOP) {
+      spool = spoolTarget();
+      cutaway.placeSpool(spool);
+    }
   }
   applyState();
+  appState.onModeChange(() => {
+    if (appState.mode !== Modes.STOP) return;
+    cutaway.setAir(() => 0);
+    applyState();
+  }, shell.el);
 
   const comp: Component = {
     id: uid(),
@@ -474,6 +518,18 @@ export function createValve52(compLayer: HTMLElement, x: number, y: number): Com
       pilot12Prev = false;
       pilot14Prev = false;
       applyState();
+    },
+
+    // Only the cutaway's animation: the spool sliding across (a pitch in 0.1 s) and the air in
+    // the spaces between its lands.
+    step(dt: number, ctx: SimStepContext): void {
+      const target = spoolTarget();
+      if (spool !== target) {
+        const d = target - spool;
+        spool += Math.sign(d) * Math.min(Math.abs(d), dt / SPOOL_TRAVEL_S);
+        cutaway.placeSpool(spool);
+      }
+      cutaway.setAir((p) => ctx.pressureAt(p));
     },
 
     setPos(nx: number, ny: number): void {

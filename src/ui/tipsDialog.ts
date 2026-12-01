@@ -53,6 +53,9 @@ const TIP_SECTIONS: TipSection[] = [
       'The ▾ beside Open lists your five most recent files and the examples - ready-made ' +
         'circuits to start from, each in a new tab, like a loaded file.',
       'Settings → Toolbar chooses icons with their names below, or icons only.',
+      'Cutaway (toolbar, View) shows the parts in section - the piston and the spool moving, ' +
+        'the chambers shaded by their pressure - so far for the double-acting cylinder and the ' +
+        '5/2 pilot valve; the rest keep their symbols.',
       'Diagrams (toolbar) plots what each run recorded - cylinder positions, speeds, pressures ' +
         'and forces, the air used, valves switching, sensors, relays and solenoids - between any ' +
         'two events, and works out figures such as the air a cycle uses.',

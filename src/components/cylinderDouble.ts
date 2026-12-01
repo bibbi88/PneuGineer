@@ -1,5 +1,8 @@
 import type { Component, Probe, SimStepContext, PortConnection } from '../core/types';
 import { cylinderProbes } from './cylinderProbes';
+import { drawCylinderCutaway } from './cutaway/cylinderCutaway';
+import { showView } from './cutaway/style';
+import { followComponentView } from '../app/componentView';
 import { defaultLosses, lossSpec, readLosses, rodForce } from './cylinderLosses';
 import { uid } from '../core/ids';
 import {
@@ -193,6 +196,18 @@ export function createCylinderDouble(compLayer: HTMLElement, x: number, y: numbe
   shell.setNameVisible(true);
   const g = createSvgEl('g', { transform: `translate(${geo.gx},${geo.gy})` });
   const { piston, rod, rodTip, a: A, b: B } = drawCylinderDoubleBody(g, geo);
+  // The cutaway view (app/componentView.ts): the cylinder in section, in the symbol's own box.
+  const symbolArt = [g.firstElementChild!, piston, rod, rodTip];
+  const cutaway = drawCylinderCutaway(
+    geo.w,
+    geo.h,
+    { a: A.cx, b: B.cx },
+    { w: geo.rodTipWidth, h: geo.rodTipHeight },
+  );
+  g.appendChild(cutaway.el);
+  followComponentView(shell.el, (view) =>
+    view === 'cutaway' ? showView([cutaway.el], symbolArt) : showView(symbolArt, [cutaway.el]),
+  );
   shell.svg.appendChild(g);
 
   const ports = {
@@ -371,8 +386,13 @@ export function createCylinderDouble(compLayer: HTMLElement, x: number, y: numbe
     setAttrIfChanged(rod, 'x', String(layout.rodX));
     setAttrIfChanged(rod, 'width', String(layout.rodWidth));
     setAttrIfChanged(rodTip, 'x', String(layout.tipX));
+    cutaway.place(layout.px, layout.tipX);
   }
   updateVisual();
+  // Stopped: the chambers back at atmospheric pressure.
+  appState.onModeChange(() => {
+    if (appState.mode === Modes.STOP) cutaway.setAir(0, 0);
+  }, shell.el);
 
   const comp: Component = {
     id: uid(),
@@ -577,6 +597,7 @@ export function createCylinderDouble(compLayer: HTMLElement, x: number, y: numbe
       const fB = (flow.pB - P_ATM) * spec.areaB;
       const t = frameFlow.time || 1;
       const inflow = Math.max(0, frameFlow.A / t) + Math.max(0, frameFlow.B / t);
+      cutaway.setAir(toGaugeBar(flow.pA), toGaugeBar(flow.pB));
       probeList = cylinderProbes({
         xMm: pos * strokeMm,
         v,
@@ -591,6 +612,7 @@ export function createCylinderDouble(compLayer: HTMLElement, x: number, y: numbe
       const pB = ctx.pressureAt('B');
       const fA = forceFromArea(boreAreaMm2(boreDiameter), pA);
       const fB = forceFromArea(annularAreaMm2(boreDiameter, rodDiameter), pB);
+      cutaway.setAir(pA, pB);
       probeList = cylinderProbes({
         xMm: pos * strokeMm,
         v,
