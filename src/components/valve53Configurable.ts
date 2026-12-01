@@ -1,6 +1,8 @@
 import type { Component, ConductivityContext, PortConnection, PortDef } from '../core/types';
 import { listenWindow } from '../app/componentLifetime';
 import { uid } from '../core/ids';
+import { attachValve53Cutaway } from './cutaway/valve53Attach';
+import type { Valve52EndKind } from './cutaway/valve52Cutaway';
 import { buildComponentShell, createPort, createSvgEl } from './shared/svgHelpers';
 import { appState } from '../app/AppState';
 import { Modes } from '../app/modes';
@@ -367,5 +369,21 @@ export function createValve53Configurable(compLayer: HTMLElement, x: number, y: 
   drawCentre();
   drawEnds();
   applyState();
+  // The cutaway view: the spool, spring-centred, with this valve's centre function and each end's
+  // actuator as the real part.
+  const endKind53 = (a: Actuator): Valve52EndKind => (a === 'button' ? 'manual' : a);
+  attachValve53Cutaway(comp, svg, geo, gInner, {
+    state: () => state,
+    centre: () => centre,
+    ends: () => [
+      { kind: endKind53(left), on: state === 'L' },
+      { kind: endKind53(right), on: state === 'R' },
+    ],
+    pilots: {
+      p14: left === 'air' ? endL.port : undefined,
+      p12: right === 'air' ? endR.port : undefined,
+    },
+  });
+
   return comp;
 }

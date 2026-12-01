@@ -1,5 +1,6 @@
 import type { Component, PortConnection } from '../core/types';
 import { uid } from '../core/ids';
+import { attachValve53Cutaway } from './cutaway/valve53Attach';
 import { attachValve52Cutaway } from './cutaway/valve52Attach';
 import { getSignal } from '../sim/signals';
 import { appState } from '../app/AppState';
@@ -571,5 +572,15 @@ export function createValve53Solenoid(compLayer: HTMLElement, x: number, y: numb
     getBounds: shell.getBounds,
     setSelected: shell.setSelected,
   };
+  // The cutaway view: the spool, spring-centred, pulled one way or the other by the coils.
+  attachValve53Cutaway(comp, svg, geo, body.gInner, {
+    state: () => state,
+    centre: () => 'closed',
+    ends: () => [
+      { kind: 'solenoid', on: Boolean(key14) && getSignal(key14) },
+      { kind: 'solenoid', on: Boolean(key12) && getSignal(key12) },
+    ],
+  });
+
   return comp;
 }

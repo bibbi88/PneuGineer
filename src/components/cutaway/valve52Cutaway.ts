@@ -39,6 +39,20 @@ const OPENINGS: Array<{ port: Valve52Port; bore: number; outer: number; top: boo
 const LANDS_RIGHT = [2.5, 17.5, 47.5, 77.5, 92.5];
 const EXHAUSTS = ['3', '5'] as const;
 const PITCH = 15;
+
+/**
+ * A 5/3 valve's spool, its five lands' centres in each position: pushed right (pilot 14: 1-4,
+ * 2-3), left (pilot 12: 1-2, 4-5), and in the centre - closed (every port shut), exhaust (4-5
+ * and 2-3, 1 shut) or pressure (1 to both 4 and 2, 5 and 3 shut). A land centred on a drilling
+ * shuts it.
+ */
+export const LANDS_53 = {
+  L: [2.5, 17.5, 47.5, 77.5, 92.5],
+  R: [-12.5, 2.5, 32.5, 62.5, 77.5],
+  closed: [-5, 10, 40, 70, 85],
+  exhaust: [-12.5, -5, 40, 85, 92.5],
+  pressure: [-5, 10, 70, 85, 92.5],
+} as const;
 const LAND_W = 7;
 const HOLE_W = 6;
 const BODY_L = -30;
@@ -52,8 +66,13 @@ export interface Valve52Cutaway {
   placeSpool(right: number): void;
   /** Gauge pressure, bar, at each port and pilot. */
   setAir(bar: (port: Valve52Port | '12' | '14') => number): void;
-  /** Where the (sliding) pilot ports are, in these coordinates. */
-  placePilots(x14: number, x12: number): void;
+  /** The five lands' centres, for a spool that isn't simply one of the 5/2's two positions (a
+   * 5/3 valve's centre, see LANDS_53). */
+  placeLands(xs: number[]): void;
+  /** Where the (sliding) pilot ports are, in these coordinates (at height `y`: the 5/3's sit
+   * below the middle). */
+  placePilots(x14: number, x12: number, y?: number): void;
+  setCentringSprings(on: boolean): void;
   /** What works each end (14 on the left, 12 on the right) and whether it's pushing now: air
    * on a pilot (the default), a solenoid, a spring, a button or a roller. */
   setEnds(left: Valve52End, right: Valve52End): void;
@@ -205,6 +224,8 @@ export function drawValve52Cutaway(cellH: number, portLead = 10): Valve52Cutaway
   }
 
   let landX = LANDS_RIGHT.slice();
+  /** A 5/3 valve: a centring spring in each end chamber, whatever works the ends. */
+  let centring = false;
   let pressures: (port: Valve52Port | '12' | '14') => number = () => 0;
 
   function tint(): void {
@@ -246,14 +267,25 @@ export function drawValve52Cutaway(cellH: number, portLead = 10): Valve52Cutaway
   return {
     el: g,
     placeSpool(right) {
-      landX = LANDS_RIGHT.map((x) => x - (1 - right) * PITCH);
+      this.placeLands(LANDS_RIGHT.map((x) => x - (1 - right) * PITCH));
+    },
+    placeLands(xs) {
+      landX = xs.slice();
       landX.forEach((x, i) => placeRect(lands[i]!, x - LAND_W / 2, LAND_W));
       placeRect(stem, landX[0]!, landX[landX.length - 1]! - landX[0]!);
       // A return spring sits in its end chamber, between the end cap and the spool.
       const first = landX[0]! - LAND_W / 2;
       const last = landX[landX.length - 1]! + LAND_W / 2;
-      setAttrIfChanged(springL, 'points', ends[0].kind === 'spring' ? zig(BORE_L, first) : '');
-      setAttrIfChanged(springR, 'points', ends[1].kind === 'spring' ? zig(last, BORE_R) : '');
+      setAttrIfChanged(
+        springL,
+        'points',
+        centring || ends[0].kind === 'spring' ? zig(BORE_L, first) : '',
+      );
+      setAttrIfChanged(
+        springR,
+        'points',
+        centring || ends[1].kind === 'spring' ? zig(last, BORE_R) : '',
+      );
       tint();
     },
     setEnds(left, right) {
@@ -269,9 +301,12 @@ export function drawValve52Cutaway(cellH: number, portLead = 10): Valve52Cutaway
       pressures = bar;
       tint();
     },
-    placePilots(x14, x12) {
-      tube14.move(Math.min(x14, BODY_L), cellH / 2, BODY_L + 2, cellH / 2);
-      tube12.move(BODY_R - 2, cellH / 2, Math.max(x12, BODY_R), cellH / 2);
+    placePilots(x14, x12, y = cellH / 2) {
+      tube14.move(Math.min(x14, BODY_L), y, BODY_L + 2, y);
+      tube12.move(BODY_R - 2, y, Math.max(x12, BODY_R), y);
+    },
+    setCentringSprings(on) {
+      centring = on;
     },
   };
 }

@@ -56,7 +56,7 @@ const TIP_SECTIONS: TipSection[] = [
       'Cutaway (toolbar, View) shows the parts in section - pistons, springs, spools, balls ' +
         'and needles moving, the chambers shaded by their pressure (amber while exhausting), ' +
         'and each roller valve drawn under the cylinder rod where it sits, pressed as the rod ' +
-        'runs over it. The timer, counter, sequence valve and 5/3 valves keep their symbols.',
+        'runs over it. The timer, counter and sequence valve keep their symbols.',
       'Diagrams (toolbar) plots what each run recorded - cylinder positions, speeds, pressures ' +
         'and forces, the air used, valves switching, sensors, relays and solenoids - between any ' +
         'two events, and works out figures such as the air a cycle uses.',
