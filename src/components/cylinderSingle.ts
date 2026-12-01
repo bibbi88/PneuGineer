@@ -1,5 +1,9 @@
 import type { Component, Probe, SimStepContext, PortConnection } from '../core/types';
 import { cylinderProbes } from './cylinderProbes';
+import { drawCylinderCutaway } from './cutaway/cylinderCutaway';
+import { showView } from './cutaway/style';
+import { createSensorReaders } from './cutaway/sensorReaders';
+import { followComponentView } from '../app/componentView';
 import { defaultLosses, lossSpec, readLosses, rodForce } from './cylinderLosses';
 import { uid } from '../core/ids';
 import {
@@ -243,6 +247,23 @@ export function createCylinderSingle(compLayer: HTMLElement, x: number, y: numbe
 
   const g = createSvgEl('g', { transform: `translate(${geo.gx},${geo.gy})` });
   const { piston, rod, rodTip, spring, leadA, capPortX, rodPortX } = drawCylinderSingleBody(g, geo);
+  // The cutaway view (app/componentView.ts): the cylinder in section, its spring in one chamber.
+  const symbolArt = [g.firstElementChild!, spring, piston, rod, rodTip];
+  const cutaway = drawCylinderCutaway(
+    geo.w,
+    geo.h,
+    { a: capPortX, b: null },
+    { w: geo.rodTipWidth, h: geo.rodTipHeight },
+  );
+  g.appendChild(cutaway.el);
+  followComponentView(shell.el, (view) =>
+    view === 'cutaway' ? showView([cutaway.el], symbolArt) : showView(symbolArt, [cutaway.el]),
+  );
+  /** The air side's gauge pressure into the cutaway: the cap end pushing, the rod end pulling. */
+  const cutawayAir = (bar: number, venting = false): void =>
+    mode === 'push'
+      ? cutaway.setAir(bar, 0, { cap: venting })
+      : cutaway.setAir(0, bar, { rod: venting });
   shell.svg.appendChild(g);
 
   let mode: CylinderMode = 'push';
@@ -293,13 +314,19 @@ export function createCylinderSingle(compLayer: HTMLElement, x: number, y: numbe
   // is other components' business.
   const sensorMarks = createSvgEl('g', { class: 'sensorMarks' });
   g.appendChild(sensorMarks);
+  // In the cutaway view, the roller valves (and limit switches) themselves, under the rod at
+  // their sensors' positions (cutaway/sensorReaders.ts).
+  const readers = createSensorReaders(geo.h / 2 + geo.rodTipHeight / 2);
+  cutaway.el.appendChild(readers.el);
+  /** Which way the rod last moved, for the one-way rollers: +1 out, -1 in. */
+  let readerDir = 0;
+  let readerPos = 0;
+  const tipCentreAt = (p: number): number =>
+    computeCylinderSinglePistonLayout(geo, p).tipX + geo.rodTipWidth / 2;
   function updateSensorMarks(): void {
-    drawSensorMarks(
-      sensorMarks,
-      sensors,
-      (p) => computeCylinderSinglePistonLayout(geo, p).tipX + geo.rodTipWidth / 2,
-      geo.h / 2 - geo.rodTipHeight / 2,
-    );
+    drawSensorMarks(sensorMarks, sensors, tipCentreAt, geo.h / 2 - geo.rodTipHeight / 2);
+    readers.draw(sensors, tipCentreAt);
+    readers.update(pos, readerDir);
   }
   appState.onChange(updateSensorMarks, shell.el);
   updateSensorMarks();
@@ -316,8 +343,16 @@ export function createCylinderSingle(compLayer: HTMLElement, x: number, y: numbe
     setAttrIfChanged(rod, 'width', String(layout.rodWidth));
     setAttrIfChanged(rodTip, 'x', String(layout.tipX));
     setAttrIfChanged(spring, 'd', cylinderSingleSpringPath(geo, pos, mode));
+    cutaway.place(layout.px, layout.tipX);
+    if (pos !== readerPos) readerDir = Math.sign(pos - readerPos);
+    readerPos = pos;
+    readers.update(pos, readerDir);
   }
   updateVisual();
+  // Stopped: the air side back at atmospheric pressure.
+  appState.onModeChange(() => {
+    if (appState.mode === Modes.STOP) cutawayAir(0);
+  }, shell.el);
 
   function updateLabel(): void {
     shell.setDefaultName(`Cylinder ${letter}`);
@@ -330,6 +365,7 @@ export function createCylinderSingle(compLayer: HTMLElement, x: number, y: numbe
     leadA.setAttribute('x1', String(cx));
     leadA.setAttribute('x2', String(cx));
     ports.A.cx = cx;
+    cutaway.setSingle(mode === 'push' ? 'rod' : 'cap', cx);
   }
   updatePortSide();
 
@@ -613,6 +649,7 @@ export function createCylinderSingle(compLayer: HTMLElement, x: number, y: numbe
     if (ctx.flowMode) {
       const spec = flowSpec();
       const t = frameFlow.time || 1;
+      cutawayAir(toGaugeBar(flow.p), ventingNow);
       probeList = cylinderProbes({
         xMm: pos * strokeMm,
         v,
@@ -623,6 +660,7 @@ export function createCylinderSingle(compLayer: HTMLElement, x: number, y: numbe
       });
     } else {
       const pA = ctx.pressureAt('A');
+      cutawayAir(pA, ventingNow);
       const area =
         mode === 'push' ? boreAreaMm2(boreDiameter) : annularAreaMm2(boreDiameter, rodDiameter);
       probeList = cylinderProbes({

@@ -22,8 +22,12 @@ export interface CylinderCutaway {
   el: SVGGElement;
   /** Piston at `px` (the symbol's piston x) and the rod tip at `tipX`. */
   place(px: number, tipX: number): void;
-  /** Gauge pressure, bar, in chambers A and B. */
-  setAir(pA: number, pB: number): void;
+  /** Gauge pressure, bar, in the cap-end chamber (A) and the rod-end one (B), and which of
+   * them is emptying to atmosphere (shown amber, like an exhausting line). */
+  setAir(pCap: number, pRod: number, venting?: { cap?: boolean; rod?: boolean }): void;
+  /** Single-acting: which chamber holds the return spring (the other has the one port, at
+   * `portX`); the spring chamber breathes to atmosphere. */
+  setSingle(spring: 'cap' | 'rod', portX: number): void;
 }
 
 const WALL = 5;
@@ -35,7 +39,7 @@ const ROD_H = 10;
 export function drawCylinderCutaway(
   w: number,
   h: number,
-  ports: { a: number; b: number },
+  ports: { a: number; b: number | null },
   rodTip: { w: number; h: number },
 ): CylinderCutaway {
   const g = createSvgEl('g', { class: 'cutaway' });
@@ -57,18 +61,33 @@ export function drawCylinderCutaway(
   // The gland's seal round the rod.
   rect(g, w - CAP_R + 3, midY - ROD_H / 2 - 2, 4, 2, SEAL);
   rect(g, w - CAP_R + 3, midY + ROD_H / 2, 4, 2, SEAL);
-  // A slanted drilling from port A into the end of chamber A; a straight one for B.
+  // A slanted drilling from a port into the end of the cap-end chamber; a straight one into the
+  // rod-end chamber.
+  const capDrill = (x: number): string =>
+    `${x - 3},${h} ${x + 3},${h} ${CAP_L + 5},${h - WALL} ${CAP_L},${h - WALL}`;
+  const rodDrill = (x: number): string =>
+    `${x - 3},${h} ${x + 3},${h} ${x + 3},${h - WALL} ${x - 3},${h - WALL}`;
   const drillA = createSvgEl('polygon', {
-    points: `${ports.a - 3},${h} ${ports.a + 3},${h} ${CAP_L + 5},${h - WALL} ${CAP_L},${h - WALL}`,
+    points: capDrill(ports.a),
     fill: AIR_EMPTY,
     stroke: EDGE,
     'stroke-width': 0.75,
   });
-  const drillB = rect(g, ports.b - 3, h - WALL, 6, WALL, AIR_EMPTY, {
+  const drillB = createSvgEl('polygon', {
+    points: rodDrill(ports.b ?? w - 15),
+    fill: AIR_EMPTY,
     stroke: EDGE,
     'stroke-width': 0.75,
   });
-  g.append(drillA);
+  g.append(drillA, drillB);
+  // Single-acting: the return spring, and which chamber it sits in.
+  let springSide: 'cap' | 'rod' | null = null;
+  const spring = createSvgEl('polyline', {
+    points: '',
+    fill: 'none',
+    stroke: EDGE,
+    'stroke-width': 1.5,
+  });
 
   // The rod (chrome, with a highlight), the tip, then the piston and its seals.
   const rod = rect(g, 0, midY - ROD_H / 2, 0, ROD_H, CHROME, { stroke: EDGE, 'stroke-width': 1 });
@@ -83,6 +102,20 @@ export function drawCylinderCutaway(
   });
   const sealTop = rect(g, 0, WALL, 3, 3, SEAL);
   const sealBottom = rect(g, 0, h - WALL - 3, 3, 3, SEAL);
+  // The spring goes over the chambers but under the piston and rod.
+  g.insertBefore(spring, rod);
+
+  function zigzag(x0: number, x1: number): string {
+    const n = Math.max(4, Math.min(12, 2 * Math.floor((x1 - x0) / 8)));
+    const pts: string[] = [];
+    for (let k = 0; k <= n; k++) {
+      const x = x0 + ((x1 - x0) * k) / n;
+      const y = k === 0 || k === n ? midY : midY + (k % 2 ? -1 : 1) * (midY - WALL - 4);
+      pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+    }
+    return pts.join(' ');
+  }
+  let lastPiston = CAP_L;
 
   return {
     el: g,
@@ -98,10 +131,21 @@ export function drawCylinderCutaway(
       placeRect(rod, bStart, tipX - bStart);
       placeRect(rodShine, bStart, tipX - bStart);
       placeRect(tip, tipX, rodTip.w);
+      lastPiston = x;
+      if (springSide === 'cap') spring.setAttribute('points', zigzag(CAP_L + 1, x - 1));
+      else if (springSide === 'rod')
+        spring.setAttribute('points', zigzag(bStart + 1, w - CAP_R - 1));
     },
-    setAir(pA, pB) {
-      const a = airColor(pA);
-      const b = airColor(pB);
+    setSingle(side, portX) {
+      springSide = side;
+      // The air goes in at the port; the spring chamber's drilling is a small breather.
+      drillA.setAttribute('points', side === 'rod' ? capDrill(portX) : capDrill(CAP_L + 8));
+      drillB.setAttribute('points', side === 'cap' ? rodDrill(portX) : rodDrill(w - CAP_R - 6));
+      this.place(lastPiston, Number(tip.getAttribute('x')));
+    },
+    setAir(pA, pB, venting = {}) {
+      const a = airColor(pA, venting.cap);
+      const b = airColor(pB, venting.rod);
       fill(chamberA, a);
       fill(drillA, a);
       fill(chamberB, b);

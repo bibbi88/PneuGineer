@@ -1,6 +1,14 @@
 import { createSvgEl, addArrowMarker, createLabeledPort } from './svgHelpers';
 import { createSilencerSymbol, setSilencerState, type SilencerOption } from './silencer';
-import type { PortDef } from '../../core/types';
+import type { Component, PortDef, SimStepContext } from '../../core/types';
+import { drawValve32Cutaway, type Valve32Actuator } from '../cutaway/valve32Cutaway';
+import { showView } from '../cutaway/style';
+import { followComponentView } from '../../app/componentView';
+import { appState } from '../../app/AppState';
+import { Modes } from '../../app/modes';
+
+/** Seconds the cutaway's spool takes to slide across. */
+const SPOOL_TRAVEL_S = 0.08;
 
 export interface SlidingValve32Geometry {
   bodyW: number;
@@ -67,6 +75,10 @@ export interface SlidingValve32Body {
   getSilencer(): SilencerOption;
   /** Where `mover` sits (its translate) at rest - for ComponentShell.followFrame. */
   rest: { x: number; y: number };
+  /** Gives the valve a cutaway (app/componentView.ts) with this actuator - push button, roller
+   * or air pilot (`pilot`, its port). Call once `comp` is built: its step() then also animates
+   * the cutaway. */
+  enableCutaway(comp: Component, actuator: Valve32Actuator, pilot?: PortDef): void;
 }
 
 function tBlock(
@@ -248,13 +260,21 @@ export function buildSlidingValve32Body(
   setSilencerState(ports['3'], silencer3El, silencer3);
   svg.appendChild(silencer3El);
 
+  let activeNow = false;
+  let swappedNow = false;
+  let cutawayActive: ((active: boolean) => void) | null = null;
+  let cutawaySwapped: ((swapped: boolean) => void) | null = null;
   function setActive(active: boolean): void {
+    activeNow = active;
     mover.setAttribute('transform', `translate(${ox + (active ? midX : 0)}, ${oy})`);
+    cutawayActive?.(active);
   }
 
   // Unswapped is the normally-closed layout the whole family started with: flow on the left,
   // exhaust on the right, so the right cell is the one under the ports while the mover is at 0.
   function setSwapped(swapped: boolean): void {
+    swappedNow = swapped;
+    cutawaySwapped?.(swapped);
     flowCell.setAttribute('transform', `translate(${swapped ? midX : 0},0)`);
     exhaustCell.setAttribute('transform', `translate(${swapped ? 0 : midX},0)`);
   }
@@ -273,5 +293,50 @@ export function buildSlidingValve32Body(
     setSilencer,
     getSilencer: () => silencer3,
     rest: { x: ox, y: oy },
+    enableCutaway(comp, actuator, pilot) {
+      const cut = drawValve32Cutaway(H, { x12: P2.cx, x3: P3.cx }, actuator);
+      cut.el.setAttribute('transform', `translate(${ox},${oy})`);
+      // Over the sliding symbol (hidden while this shows), under the ports.
+      svg.insertBefore(cut.el, mover.nextSibling);
+      // The symbol's sliding artwork goes; its ports and their numbers stay.
+      const keep = (el: Element): boolean => el.classList.contains('port') || el.tagName === 'text';
+      const art = [...mover.children].filter((el) => !keep(el));
+      followComponentView(comp.el, (view) =>
+        view === 'cutaway' ? showView([cut.el], art) : showView(art, [cut.el]),
+      );
+      let spool = activeNow ? 1 : 0;
+      const pilotX = (): number =>
+        (activeNow ? midX : 0) + Number(pilot?.el.getAttribute('cx') ?? 0);
+      const snap = (): void => {
+        spool = activeNow ? 1 : 0;
+        cut.placeSpool(spool);
+        if (pilot) cut.placePilot(pilotX());
+      };
+      cutawayActive = () => {
+        if (pilot) cut.placePilot(pilotX());
+        if (appState.mode === Modes.STOP) snap();
+      };
+      cutawaySwapped = (swapped) => cut.setNormallyOpen(swapped);
+      cut.setNormallyOpen(swappedNow);
+      snap();
+      appState.onModeChange(() => {
+        if (appState.mode !== Modes.STOP) return;
+        cut.setAir(() => 0);
+        snap();
+      }, comp.el);
+      const stepModel = comp.step?.bind(comp);
+      comp.step = (dt: number, ctx: SimStepContext): void => {
+        stepModel?.(dt, ctx);
+        const target = activeNow ? 1 : 0;
+        if (spool !== target) {
+          const d = target - spool;
+          spool += Math.sign(d) * Math.min(Math.abs(d), dt / SPOOL_TRAVEL_S);
+          cut.placeSpool(spool);
+        }
+        cut.setAir((p) =>
+          p === 'pilot' ? (pilot ? ctx.pressureAt(pilot.key) : 0) : ctx.pressureAt(p),
+        );
+      };
+    },
   };
 }

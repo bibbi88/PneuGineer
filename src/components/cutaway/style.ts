@@ -15,13 +15,17 @@ export const AIR_EMPTY = '#ffffff';
 /** Supply pressure, bar: a chamber at it is shown fully tinted. */
 const FULL_BAR = 6;
 
-/** The air's colour at `bar` (gauge): white at 0, the line red's tint at supply pressure. */
-export function airColor(bar: number): string {
+/** The air's colour at `bar` (gauge): white at 0, deepening to the line red's tint at supply
+ * pressure - or, for air on its way out to atmosphere (`venting`), the exhaust lines' amber. */
+export function airColor(bar: number, venting = false): string {
   const f = Math.max(0, Math.min(1, bar / FULL_BAR));
   if (f < 0.01) return AIR_EMPTY;
-  // White -> a light red (#f6a7a7) -> the pressurized red's soft tint (#e04848).
-  const mix = (a: number, b: number): number => Math.round(a + (b - a) * f);
-  return `rgb(${mix(255, 224)},${mix(255, 72)},${mix(255, 72)})`;
+  // Venting air shows up even when it's nearly out: never fainter than a third.
+  const k = venting ? Math.max(f, 0.35) : f;
+  const mix = (a: number, b: number): number => Math.round(a + (b - a) * k);
+  return venting
+    ? `rgb(${mix(255, 240)},${mix(255, 160)},${mix(255, 40)})`
+    : `rgb(${mix(255, 224)},${mix(255, 72)},${mix(255, 72)})`;
 }
 
 export function rect(

@@ -35,6 +35,7 @@ const OPENINGS: Array<{ port: Valve52Port; bore: number; outer: number; top: boo
 ];
 /** The lands' centres with the spool pushed right (pilot 14); pushed left, PITCH less. */
 const LANDS_RIGHT = [2.5, 17.5, 47.5, 77.5, 92.5];
+const EXHAUSTS = ['3', '5'] as const;
 const PITCH = 15;
 const LAND_W = 7;
 const HOLE_W = 6;
@@ -114,22 +115,35 @@ export function drawValve52Cutaway(cellH: number): Valve52Cutaway {
 
   function tint(): void {
     // Each space between two lands takes the highest pressure among the ports opening into it.
+    const ventingPorts = new Set<string>();
     const edges = [BORE_L, ...landX, BORE_R];
     for (let i = 0; i < spaces.length; i++) {
       const left = i === 0 ? BORE_L : landX[i - 1]! + LAND_W / 2;
       const right = i === spaces.length - 1 ? BORE_R : landX[i]! - LAND_W / 2;
       placeRect(spaces[i]!, left, right - left);
       let bar = 0;
+      let venting = false;
       if (i === 0) bar = pressures('14');
       else if (i === spaces.length - 1) bar = pressures('12');
       else {
         for (const o of OPENINGS) {
-          if (o.bore > edges[i]! && o.bore < edges[i + 1]!) bar = Math.max(bar, pressures(o.port));
+          if (o.bore > edges[i]! && o.bore < edges[i + 1]!) {
+            bar = Math.max(bar, pressures(o.port));
+            // Joined to an exhaust: whatever pressure is here is on its way out.
+            if ((EXHAUSTS as readonly string[]).includes(o.port)) venting = true;
+          }
         }
       }
-      fill(spaces[i]!, airColor(bar));
+      fill(spaces[i]!, airColor(bar, venting));
+      if (venting && i > 0 && i < spaces.length - 1) {
+        for (const o of OPENINGS) {
+          if (o.bore > edges[i]! && o.bore < edges[i + 1]!) ventingPorts.add(o.port);
+        }
+      }
     }
-    for (const o of OPENINGS) fill(drillings.get(o.port)!, airColor(pressures(o.port)));
+    for (const o of OPENINGS) {
+      fill(drillings.get(o.port)!, airColor(pressures(o.port), ventingPorts.has(o.port)));
+    }
   }
 
   return {

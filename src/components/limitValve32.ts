@@ -348,5 +348,7 @@ export function createLimitValve32(compLayer: HTMLElement, x: number, y: number)
 
   valve.setActive(false);
 
+  // The cutaway view: the valve in section, its spool pushed by the actuator.
+  valve.enableCutaway(comp, 'roller');
   return comp;
 }

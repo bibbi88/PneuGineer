@@ -2,6 +2,7 @@ import type { Component, Probe, SimStepContext, PortConnection } from '../core/t
 import { cylinderProbes } from './cylinderProbes';
 import { drawCylinderCutaway } from './cutaway/cylinderCutaway';
 import { showView } from './cutaway/style';
+import { createSensorReaders } from './cutaway/sensorReaders';
 import { followComponentView } from '../app/componentView';
 import { defaultLosses, lossSpec, readLosses, rodForce } from './cylinderLosses';
 import { uid } from '../core/ids';
@@ -364,13 +365,19 @@ export function createCylinderDouble(compLayer: HTMLElement, x: number, y: numbe
   // is other components' business.
   const sensorMarks = createSvgEl('g', { class: 'sensorMarks' });
   g.appendChild(sensorMarks);
+  // In the cutaway view, the roller valves (and limit switches) themselves, under the rod at
+  // their sensors' positions (cutaway/sensorReaders.ts).
+  const readers = createSensorReaders(geo.h / 2 + geo.rodTipHeight / 2);
+  /** Which way the rod last moved, for the one-way rollers: +1 out, -1 in. */
+  let readerDir = 0;
+  let readerPos = 0;
+  cutaway.el.appendChild(readers.el);
+  const tipCentreAt = (p: number): number =>
+    computeCylinderDoublePistonLayout(geo, p).tipX + geo.rodTipWidth / 2;
   function updateSensorMarks(): void {
-    drawSensorMarks(
-      sensorMarks,
-      sensors,
-      (p) => computeCylinderDoublePistonLayout(geo, p).tipX + geo.rodTipWidth / 2,
-      geo.h / 2 - geo.rodTipHeight / 2,
-    );
+    drawSensorMarks(sensorMarks, sensors, tipCentreAt, geo.h / 2 - geo.rodTipHeight / 2);
+    readers.draw(sensors, tipCentreAt);
+    readers.update(pos, readerDir);
   }
   appState.onChange(updateSensorMarks, shell.el);
   updateSensorMarks();
@@ -387,6 +394,9 @@ export function createCylinderDouble(compLayer: HTMLElement, x: number, y: numbe
     setAttrIfChanged(rod, 'width', String(layout.rodWidth));
     setAttrIfChanged(rodTip, 'x', String(layout.tipX));
     cutaway.place(layout.px, layout.tipX);
+    if (pos !== readerPos) readerDir = Math.sign(pos - readerPos);
+    readerPos = pos;
+    readers.update(pos, readerDir);
   }
   updateVisual();
   // Stopped: the chambers back at atmospheric pressure.
@@ -597,7 +607,10 @@ export function createCylinderDouble(compLayer: HTMLElement, x: number, y: numbe
       const fB = (flow.pB - P_ATM) * spec.areaB;
       const t = frameFlow.time || 1;
       const inflow = Math.max(0, frameFlow.A / t) + Math.max(0, frameFlow.B / t);
-      cutaway.setAir(toGaugeBar(flow.pA), toGaugeBar(flow.pB));
+      cutaway.setAir(toGaugeBar(flow.pA), toGaugeBar(flow.pB), {
+        cap: ventingNow === 'A',
+        rod: ventingNow === 'B',
+      });
       probeList = cylinderProbes({
         xMm: pos * strokeMm,
         v,
@@ -612,7 +625,7 @@ export function createCylinderDouble(compLayer: HTMLElement, x: number, y: numbe
       const pB = ctx.pressureAt('B');
       const fA = forceFromArea(boreAreaMm2(boreDiameter), pA);
       const fB = forceFromArea(annularAreaMm2(boreDiameter, rodDiameter), pB);
-      cutaway.setAir(pA, pB);
+      cutaway.setAir(pA, pB, { cap: ventingNow === 'A', rod: ventingNow === 'B' });
       probeList = cylinderProbes({
         xMm: pos * strokeMm,
         v,
