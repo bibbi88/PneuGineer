@@ -206,8 +206,11 @@ jobs:
             - **Linux, AppImage:** download **PneuGineer.AppImage**, make it executable
               (`chmod +x PneuGineer.AppImage`) and run it. It updates itself, like the Windows app.
               Ubuntu 24.04 and later need `sudo apt install libfuse2t64` once.
-            - **Linux, Flatpak:** download **PneuGineer.flatpak**, then
-              `flatpak install --user PneuGineer.flatpak` and start PneuGineer from the app menu.
+            - **Linux, Flatpak, updating itself:**
+              `flatpak install --user https://bibbi88.github.io/PneuGineer/pneugineer.flatpakref`
+              - then `flatpak update` (or the software centre) brings each new build.
+            - **Linux, Flatpak, single file:** download **PneuGineer.flatpak**, then
+              `flatpak install --user PneuGineer.flatpak` (doesn't update itself).
             - **Any computer, no install:** download **PneuGineer.html** and open it in a browser.
               It's the whole app in one file, and works offline - from a USB stick, too.
 

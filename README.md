@@ -54,6 +54,23 @@ see **Settings**, the gear in the toolbar), each with its own undo history. **Ne
 the toolbar (or + on the tab bar) opens an empty one; the examples (under Open's ▾) and loaded files
 open in a new tab. Every open circuit is kept in the browser and is back after a reload.
 
+## The Flatpak repository (maintainers)
+
+The Pages deploy builds a signed Flatpak repository into the site (`.github/flatpak-repo.sh`),
+importing each new Linux build once the desktop apps are built. It signs with a GPG key kept as
+the repository secret `FLATPAK_GPG_PRIVATE_KEY`; without it the repository stays as it was. To
+make the key (once, on your own computer):
+
+```bash
+export GNUPGHOME=$(mktemp -d)
+gpg --batch --passphrase '' --quick-gen-key "PneuGineer Flatpak repository" ed25519 sign never
+gpg --armor --export-secret-keys   # paste the whole output into the secret
+```
+
+then GitHub → the repository → Settings → Secrets and variables → Actions → New repository
+secret, name `FLATPAK_GPG_PRIVATE_KEY`. Keep a copy of the key somewhere safe: a different key
+later means everyone has to add the repository again.
+
 ## Running PneuGineer
 
 There are four ways to run the app, from simplest to most involved.
@@ -93,18 +110,29 @@ desktop program, and greets you with recent files and the examples.
 update itself to it. Download and install the Windows installer or the AppImage once more (the
 links above); from then on it updates itself again. Your circuits are kept.
 
-- **Linux, Flatpak:** download the
+- **Linux, Flatpak, updating itself:** install from PneuGineer's own Flatpak repository, on
+  the project's GitHub Pages site:
+
+  ```bash
+  flatpak install --user https://bibbi88.github.io/PneuGineer/pneugineer.flatpakref
+  ```
+
+  (or open that link in GNOME Software or KDE Discover). From then on `flatpak update`, and the
+  software centre's automatic updates, bring each new build from `main`. The repository is
+  signed; the Freedesktop runtime PneuGineer needs comes from Flathub.
+
+- **Linux, Flatpak, single file:** download the
   [Flatpak](https://github.com/bibbi88/PneuGineer/releases/latest/download/PneuGineer.flatpak),
   then `flatpak install --user PneuGineer.flatpak` and start PneuGineer from the app menu (or
-  `flatpak run io.github.bibbi88.PneuGineer`). The Freedesktop runtime it needs is fetched from
-  Flathub on install.
+  `flatpak run io.github.bibbi88.PneuGineer`). Installed this way it doesn't update; install
+  from the repository above for that.
 
 **Internet use.** PneuGineer doesn't use the internet - the web app loads nothing from
 anywhere once open, and your circuits never leave your device. The one exception is the update
 check of the Windows app and the Linux AppImage, an ordinary download request to GitHub at
 start. It can be turned off under **Settings → Updates**, after which the app never connects to
-the internet. The Linux Flatpak doesn't update itself (use `flatpak update`, or install a newer
-file) and never goes online.
+the internet. The Linux Flatpak never goes online itself: installed from the repository,
+`flatpak update` (or the software centre) fetches the new builds.
 
 Both are built by GitHub Actions ([`.github/workflows/desktop.yml`](.github/workflows/desktop.yml))
 from [`desktop/`](desktop/) - an Electron shell around the built `dist/index.html` - on every push
