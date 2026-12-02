@@ -37,20 +37,32 @@ if curl -fsS -o /dev/null "$site_url/flatpak/repo/config"; then
   done
 fi
 
-if [ -z "${FLATPAK_GPG_PRIVATE_KEY:-}" ]; then
-  echo "No FLATPAK_GPG_PRIVATE_KEY: the live repository is kept as it is, nothing new is added."
+# Without a usable key: the live repository as it is, nothing new - and the site still deploys.
+keep_live() {
+  echo "$1"
   # The site's own copies of the ref files (the repository's address lives in them).
   for f in pneugineer.flatpakref pneugineer.flatpakrepo; do
-    [ -f "$out/$f" ] && cp "$out/$f" "$site_dir/$f"
+    if [ -f "$out/$f" ]; then cp "$out/$f" "$site_dir/$f"; fi
   done
   exit 0
+}
+
+if [ -z "${FLATPAK_GPG_PRIVATE_KEY:-}" ]; then
+  keep_live "No FLATPAK_GPG_PRIVATE_KEY: the live repository is kept as it is, nothing new is added."
 fi
 
 # 2. The signing key.
 export GNUPGHOME="$work/gnupg"
 mkdir -m 700 "$GNUPGHOME"
-printf '%s\n' "$FLATPAK_GPG_PRIVATE_KEY" | gpg --batch --quiet --import
+if ! printf '%s\n' "$FLATPAK_GPG_PRIVATE_KEY" | gpg --batch --quiet --import; then
+  echo "::warning::FLATPAK_GPG_PRIVATE_KEY isn't an ASCII-armoured private key (the whole output of gpg --armor --export-secret-keys, from -----BEGIN PGP PRIVATE KEY BLOCK----- to its END line)."
+  keep_live "The Flatpak repository is left as it was."
+fi
 key_id=$(gpg --batch --list-secret-keys --with-colons | awk -F: '/^sec/ { print $5; exit }')
+if [ -z "$key_id" ]; then
+  echo "::warning::FLATPAK_GPG_PRIVATE_KEY holds no private key (a public key, perhaps): export it with gpg --armor --export-secret-keys."
+  keep_live "The Flatpak repository is left as it was."
+fi
 gpg_key_b64=$(gpg --batch --export "$key_id" | base64 -w0)
 sign=(--gpg-sign="$key_id" --gpg-homedir="$GNUPGHOME")
 
