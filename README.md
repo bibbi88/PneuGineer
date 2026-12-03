@@ -54,6 +54,34 @@ see **Settings**, the gear in the toolbar), each with its own undo history. **Ne
 the toolbar (or + on the tab bar) opens an empty one; the examples (under Open's ▾) and loaded files
 open in a new tab. Every open circuit is kept in the browser and is back after a reload.
 
+## Links to a circuit - in PowerPoint and on web pages
+
+A link can open PneuGineer with a circuit already on the canvas:
+
+- **Export ▾ → Copy link to this circuit**: the whole circuit rides in the link itself (nothing is
+  uploaded anywhere). Opening it adds the circuit as a tab beside whatever is already open.
+- **Export ▾ → Copy presentation link**: the same, in a **presentation view** - just the canvas
+  and the simulation and view controls, with **Open ↗** to carry the circuit (edits included)
+  into the full app. The presentation view keeps nothing in the browser, so a slide never
+  touches the circuits open in your own PneuGineer tab.
+
+**In PowerPoint** (Microsoft 365 on Windows, Mac or the web): Insert → Add-ins → search for
+**Web Viewer 2.0** (the successor of Microsoft's retired Web Viewer; other live-web-page add-ins
+work too), put it on the slide and paste the presentation link. The circuit runs live on the
+slide during the slide show. LibreOffice Impress and older PowerPoint versions can't show live
+web pages: use a plain link or a recorded video there.
+
+The options can also be written by hand, after `?` or `#` (e.g.
+`https://bibbi88.github.io/PneuGineer/?example=3&present&run`):
+
+| Option        | Does                                                                      |
+| ------------- | ------------------------------------------------------------------------- |
+| `example=N`   | opens the Nth example (1 = the first under Open ▾ → Examples)             |
+| `file=URL`    | opens a `.pgcl` file from a web address (e.g. GitHub Pages or raw GitHub) |
+| `circuit=...` | a circuit carried in the link (made by the Copy link commands)            |
+| `present`     | the presentation view                                                     |
+| `run`         | starts the simulation as soon as the circuit is open                      |
+
 ## The Flatpak repository (maintainers)
 
 The Pages deploy builds a signed Flatpak repository into the site (`.github/flatpak-repo.sh`),
