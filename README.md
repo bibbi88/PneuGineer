@@ -64,6 +64,10 @@ A link can open PneuGineer with a circuit already on the canvas:
   and the simulation and view controls, with **Open ↗** to carry the circuit (edits included)
   into the full app. The presentation view keeps nothing in the browser, so a slide never
   touches the circuits open in your own PneuGineer tab.
+- **Export ▾ → Copy presentation link, cutaway view**: the same, opening in the **cutaway view**
+  (the parts in section, pistons and spools moving). A link copied while the cutaway view is on
+  opens in it too. It's for that visit only: the viewer's own setting is left as it is, and the
+  Cutaway button still switches back to the symbols.
 
 **In PowerPoint** (Microsoft 365 on Windows, Mac or the web): Insert → Add-ins → search for
 **Web Viewer 2.0** (the successor of Microsoft's retired Web Viewer; other live-web-page add-ins
@@ -72,7 +76,7 @@ slide during the slide show. LibreOffice Impress and older PowerPoint versions c
 web pages: use a plain link or a recorded video there.
 
 The options can also be written by hand, after `?` or `#` (e.g.
-`https://bibbi88.github.io/PneuGineer/?example=3&present&run`):
+`https://bibbi88.github.io/PneuGineer/?example=3&present&run&cutaway`):
 
 | Option        | Does                                                                      |
 | ------------- | ------------------------------------------------------------------------- |
@@ -81,6 +85,7 @@ The options can also be written by hand, after `?` or `#` (e.g.
 | `circuit=...` | a circuit carried in the link (made by the Copy link commands)            |
 | `present`     | the presentation view                                                     |
 | `run`         | starts the simulation as soon as the circuit is open                      |
+| `cutaway`     | opens in the cutaway view (also `view=cutaway`)                           |
 
 ## The Flatpak repository (maintainers)
 
