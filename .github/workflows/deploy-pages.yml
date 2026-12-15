@@ -1,4 +1,8 @@
-# Builds the app and publishes it to GitHub Pages on every push to main.
+# Builds the app and publishes it to GitHub Pages on every push to main or dev.
+# The site is main's build; the dev branch's build is published beside it under dev/
+# (https://<user>.github.io/<repo>/dev/), so every deploy builds both branches. The dev copy keeps
+# its browser storage apart from the main site's (see "Keep dev's saved data apart" below).
+# GitHub's github-pages environment must allow deploys from dev (Settings - Environments).
 # The build is a single self-contained dist/index.html (vite-plugin-singlefile), so no base
 # path configuration is needed for the https://<user>.github.io/<repo>/ URL.
 #
@@ -9,7 +13,7 @@ name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   workflow_run:
     workflows: [Desktop apps]
     types: [completed]
@@ -32,6 +36,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -47,6 +53,34 @@ jobs:
           owner="${GITHUB_REPOSITORY%%/*}"
           .github/flatpak-repo.sh dist "https://${owner,,}.github.io/${GITHUB_REPOSITORY#*/}" \
             "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/PneuGineer.flatpak"
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+          path: devsrc
+      - name: Build dev
+        working-directory: devsrc
+        run: |
+          npm ci
+          npm run build
+      # Same address as the main site, so the same localStorage and IndexedDB: the dev copy gets
+      # a script ahead of the app that gives every key and database a "pneugineer-dev:" prefix.
+      - name: Keep dev's saved data apart
+        run: |
+          mkdir -p dist/dev
+          python3 - devsrc/dist/index.html dist/dev/index.html <<'PY'
+          import sys
+          src, out = sys.argv[1], sys.argv[2]
+          html = open(src, encoding='utf-8').read()
+          shim = ('<script>(function(){var P="pneugineer-dev:",S=Storage.prototype,g=S.getItem,s=S.setItem,r=S.removeItem;'
+                  'S.getItem=function(k){return g.call(this,P+k)};S.setItem=function(k,v){return s.call(this,P+k,v)};'
+                  'S.removeItem=function(k){return r.call(this,P+k)};'
+                  'if(window.IDBFactory){var F=IDBFactory.prototype,o=F.open,d=F.deleteDatabase;'
+                  'F.open=function(n,v){return v===undefined?o.call(this,P+n):o.call(this,P+n,v)};'
+                  'F.deleteDatabase=function(n){return d.call(this,P+n)}}})();</script>')
+          m = '<meta charset="UTF-8" />'
+          i = html.index(m) + len(m) if m in html[:2000] else html.index('<head>') + len('<head>')
+          open(out, 'w', encoding='utf-8').write(html[:i] + shim + html[i:])
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
