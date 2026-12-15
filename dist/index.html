@@ -2466,7 +2466,7 @@ function sync3D(now){const T=V3.T;const live=new Set();
   for(const t of M.tubes){const cc=curveCache.get(t.id);if(!cc||!cc.p||cc.p.length<2)continue;tl.add(t.id);const col=tubeColor(t);let o=V3.tubes.get(t.id);
     if(o&&o.P===cc.p&&o.col===col)continue;if(o){V3.plate.remove(o.m);o.m.geometry.dispose()}
     const P=cc.p,n=P.length,L=P.reduce((s,p,i)=>i?s+Math.hypot(p.x-P[i-1].x,p.y-P[i-1].y):0,0)*S3;
-    const endDz=e=>{if(!isPort(e))return 0;const f=findPort(e.c,e.k);if(!f)return 0;if(f.p.t==='top')return DEFS[f.c.type].cyl?CYLTOP3+16*S3-FACE-.004:0;return DEFS[f.c.type].cyl?0:fitZ(f.c,f.p)-FACE-.004},
+    const endDz=e=>{if(!isPort(e))return 0;const f=findPort(e.c,e.k);if(!f)return 0;if(f.p.t==='top')return (DEFS[f.c.type].cyl?CYLTOP3:topZ3(f.c,f.p))+16*S3-FACE-.004;return DEFS[f.c.type].cyl?0:fitZ(f.c,f.p)-FACE-.004},
       da=endDz(t.a),db=endDz(t.b),
       ea=Math.hypot(P[0].x-(endWorld(t.a)||P[0]).x,P[0].y-(endWorld(t.a)||P[0]).y)<6,[d0,d1]=ea?[da,db]:[db,da];
     const pts=P.map((p,i)=>{const u=i/(n-1);return pl3(p.x,p.y,FACE+.004+Math.min(.035,L*.06)*Math.sin(Math.PI*u)+d0*Math.max(0,1-u/.12)+d1*Math.max(0,1-(1-u)/.12))});
@@ -2498,14 +2498,20 @@ function fitZ(c,p){const [w,h]=dims(c);
   if(!(p.x>4&&p.x<w-4&&p.y>4&&p.y<h-4))return FITZ3;
   for(const [x,y,ww,hh,ht] of raise3(c))if(p.x>=x-2&&p.x<=x+ww+2&&p.y>=y-2&&p.y<=y+hh+2)return FACE+Math.max(.0045,ht/2);
   return FACE+.0045}
+// where an upward fitting stands: on top of the raised body it is in, else on the drawing's face
+function topZ3(c,p){let z=FACE;for(const [x,y,w,h,ht] of raise3(c))if(p.x>=x&&p.x<=x+w&&p.y>=y&&p.y<=y+h)z=Math.max(z,FACE+ht);return z}
 function fittings3D(c,g,X,Y,mats,topZ){const T=V3.T;
   const along=(x0,x1,r,m,seg)=>{const cy=new T.Mesh(new T.CylinderGeometry(r*S3,r*S3,(x1-x0)*S3,seg||20),m);cy.rotation.z=-Math.PI/2;cy.position.x=(x0+x1)/2*S3;return cy};
   for(const p of ports(c)){
-    if(p.t==='top'){const f=new T.Group();f.position.set(X(p.x),Y(p.y),topZ==null?BODY3:topZ);f.rotation.y=-Math.PI/2; // along +z
+    if(p.t==='top'){const f=new T.Group();f.position.set(X(p.x),Y(p.y),topZ==null?topZ3(c,p):topZ);f.rotation.y=-Math.PI/2; // along +z
       f.add(along(0,9,7,mats.nut,6));f.add(along(8.5,16,5.5,mats.collet));f.add(along(15.9,16.4,2.6,mats.hole));g.add(f);continue}
-    const [dx,dy]=DIRS[p.d],f=new T.Group();f.position.set(X(p.x),Y(p.y),fitZ(c,p));f.rotation.z=Math.atan2(-dy,dx);
-    if(p.t==='sil'){f.add(along(0,6,6.5,mats.nut,6));const b=along(5,22,6,mats.brass);f.add(b);const cap=along(21,22.5,4.5,mats.brass);f.add(cap)}
-    else{f.add(along(0,9,7,mats.nut,6));f.add(along(8.5,16,5.5,mats.collet));f.add(along(15.9,16.4,2.6,mats.hole))}
+    const [dx,dy]=DIRS[p.d],f=new T.Group(),fz=fitZ(c,p);f.position.set(X(p.x),Y(p.y),fz);f.rotation.z=Math.atan2(-dy,dx);
+    // a fitting on the part's top but not on a raised body gets a threaded aluminium boss under it,
+    // so it is screwed into something rather than floating over the drawing
+    const onBlock=raise3(c).some(([x,y,w,h])=>p.x>=x-2&&p.x<=x+w+2&&p.y>=y-2&&p.y<=y+h+2);
+    if(fz!==FITZ3&&!onBlock){const hgt=fz-FACE+7.5*S3,bs=new T.Mesh(roundedBox3D(14*S3,17*S3,hgt,3*S3,.0008),mats.body);bs.position.set(-6*S3,0,FACE-fz+.0008);f.add(bs)}
+    if(p.t==='sil'){f.add(along(-4,6,6.5,mats.nut,6));const b=along(5,22,6,mats.brass);f.add(b);const cap=along(21,22.5,4.5,mats.brass);f.add(cap)}
+    else{f.add(along(-4,9,7,mats.nut,6));f.add(along(8.5,16,5.5,mats.collet));f.add(along(15.9,16.4,2.6,mats.hole))}
     g.add(f)}}
 // planar mapping: a mesh shows the part's drawing as seen from straight above, so raised blocks
 // carry the 2D detail on top and its edge colours down their sides
