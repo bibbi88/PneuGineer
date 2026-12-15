@@ -761,7 +761,8 @@ function looseNote(c,what){const n=c.label||DEFS[c.type].name;if(LOOSE.get(n)===
 function slidesInSlot(c){return (DEFS[c.type].cyl&&c.rot%180===0)||c.type==='roll'}
 function recoil(c,drod){if(!looseRules()||c.locked||c.fall||!(c.rot%180===0))return;
   const u=rotVec(c,[1,0]),[w]=dims(c),ox=c.x;c.x=clamp(c.x-u[0]*drod*.5,-w*.3,PLATE.w-w*.7);if(!fitTubes(c))c.x=ox;else if(Math.abs(c.x-ox)>.01)looseNote(c,'kicks itself along its slot as the rod moves')}
-function dropLoose(){if(!looseRules())return;for(const c of M.comps){if(c.locked||c.fall||slidesInSlot(c)||(drag&&drag.c===c))continue;c.fall={vx:(Math.random()-.5)*40,vy:0};looseNote(c,'fell off the plate and hangs on its tubes')}}
+const VRHELD=new Set(); // parts held in VR hands
+function dropLoose(){if(!looseRules())return;for(const c of M.comps){if(c.locked||c.fall||slidesInSlot(c)||(drag&&drag.c===c)||VRHELD.has(c))continue;c.fall={vx:(Math.random()-.5)*40,vy:0};looseNote(c,'fell off the plate and hangs on its tubes')}}
 function anchorsOf(c){const out=[];for(const t of M.tubes)for(const [me,ot] of [['a','b'],['b','a']]){const e=t[me],o=t[ot];if(!isPort(e)||e.c!==c.id||!isPort(o)||o.c===c.id)continue;
   const E=endWorld(o);if(E)out.push({k:e.k,E,L:(t.len||Math.hypot(E.x-c.x,E.y-c.y)+200)*.93})}return out}
 function fallStep(dt){const G=2600;
@@ -1383,7 +1384,7 @@ function fitView(){
   if(M.comps.length){x0=y0=1e9;x1=y1=-1e9;for(const c of M.comps){const [w,h]=dims(c);const ex=DEFS[c.type].cyl?c.cfg.stroke*2+90:w;for(const [lx,ly] of [[0,0],[ex,0],[0,h],[ex,h]]){const p=toWorldOf(c,lx,ly);x0=Math.min(x0,p.x);y0=Math.min(y0,p.y);x1=Math.max(x1,p.x);y1=Math.max(y1,p.y)}}x0-=60;y0-=70;x1+=60;y1+=60}
   view.k=clamp(Math.min(r.width/(x1-x0),r.height/(y1-y0)),minZoom(),2);view.x=(x0+x1)/2-r.width/2/view.k;view.y=(y0+y1)/2-r.height/2/view.k;
 }
-let toastT;function toast(s,ms){const t=$('toast');t.textContent=s;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),ms||2400)}
+let toastT;function toast(s,ms){try{vrToast(s)}catch{}const t=$('toast');t.textContent=s;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),ms||2400)}
 
 // ------------------------------------------------------------------ sound
 let AC=null,noiseGain=null,soundOn=false;
@@ -2153,7 +2154,7 @@ async function open3D(){const T=await loadThree();
   $('svg').style.visibility='hidden';V3.cv.hidden=false;$('vrBar').hidden=false;setIB($('b3d'),'flat','2D');
   resize3D();V3.R.setAnimationLoop(frame3D);
   if(navigator.xr&&navigator.xr.isSessionSupported)navigator.xr.isSessionSupported('immersive-vr').then(ok=>{$('bVR').hidden=!ok;$('vrNo').hidden=ok}).catch(()=>{});
-  toast('3D view – drag to look around, wheel to zoom, click buttons and switches. Building stays in 2D for now.',4200)}
+  toast('3D view – drag to look around, wheel to zoom, click buttons and switches. In VR you can build too: grip to take and place, trigger to operate.',4200)}
 function close3D(){if(V3.R&&V3.R.xr.isPresenting)return;V3.on=false;V3.cv.hidden=true;$('vrBar').hidden=true;$('svg').style.visibility='';setIB($('b3d'),'cube','3D / VR');V3.R.setAnimationLoop(null);releaseAll3D()}
 function build3D(T){
   const cv=document.createElement('canvas');cv.id='cv3d';$('stage').appendChild(cv);V3.cv=cv;
@@ -2196,7 +2197,9 @@ function build3D(T){
   const rayG=new T.BufferGeometry().setFromPoints([new T.Vector3(0,0,0),new T.Vector3(0,0,-1)]);
   V3.ctrls=[0,1].map(i=>{const c=R.xr.getController(i);const ray=new T.Line(rayG,new T.LineBasicMaterial({color:0xffd84a}));ray.scale.z=2.5;c.add(ray);
     const body=new T.Mesh(new T.CylinderGeometry(.018,.022,.11,12),mat(0x23272d));body.rotation.x=Math.PI/2;body.position.z=.05;c.add(body);
-    c.userData.ray=ray;c.addEventListener('selectstart',()=>vrPress(c,i));c.addEventListener('selectend',()=>vrRelease(i));rig.add(c);return c});
+    c.userData.ray=ray;c.addEventListener('selectstart',()=>vrPress(c,i));c.addEventListener('selectend',()=>vrRelease(i));
+    c.addEventListener('squeezestart',()=>vrGrab(c,i));c.addEventListener('squeezeend',()=>vrDrop(i));
+    c.addEventListener('connected',e=>{c.userData.src=e.data});c.addEventListener('disconnected',()=>{vrDrop(i);c.userData.src=null});rig.add(c);return c});
   // desktop: orbit around the plate
   V3.orbit={yaw:0,pitch:-.1,dist:3.9,tx:.35,ty:P.position.y+.05,tz:P.position.z+.2};
   let od=null;
@@ -2213,7 +2216,7 @@ function build3D(T){
 // plate, with every part mounted in a place of its own and its schematic symbol below it (only the
 // task's kit, with what is left of it, in a task). A tube rack with a coil of each length beside
 // it. Medium hides the categories, Hard the names, as in the 2D library - the symbols stay.
-// (A preview: taking parts off it comes with building in VR.)
+// In VR the grip takes parts off it and puts them back.
 function label3D(text,w,h,o={}){const T=V3.T,{cv,tex}=canvasTex(Math.round(512*w/Math.max(w,h)),Math.round(512*h/Math.max(w,h)));const g=cv.getContext('2d');
   g.fillStyle=o.bg||'#f4f5f7';g.fillRect(0,0,cv.width,cv.height);g.fillStyle=o.fg||'#1b1e22';g.textAlign='center';g.textBaseline='middle';
   const lines=String(text).split('\\n');let fs=Math.min(cv.height/(lines.length*1.25),cv.height*.62);g.font=\`\${o.bold===false?'':'bold '}\${fs}px Arial\`;
@@ -2230,7 +2233,7 @@ function symbolTex(t,mir,mesh){const svg=labSymbol(t,mir);if(!svg)return false;c
   svgImage(svg.replace('<svg ',\`<svg width="\${W}" height="\${H}" \`),W,H,img=>{g.drawImage(img,0,0,W,H);tex.needsUpdate=true});
   mesh.material=new V3.T.MeshStandardMaterial({map:tex,roughness:.85});return H/W}
 function buildLibrary3D(){const T=V3.T;if(V3.lib){V3.scene.remove(V3.lib);V3.lib.traverse(m=>{if(m.geometry)m.geometry.dispose();if(m.material&&m.material.map&&m.material.map!==V3.plateTex)m.material.map.dispose()})}
-  V3.libSig=palSignature();const lv=M.level||'easy',catOn=lv==='easy',nameOn=lv!=='hard';
+  V3.libSig=palSignature();V3.libHits=[];V3.rackHits=[];const lv=M.level||'easy',catOn=lv==='easy',nameOn=lv!=='hard';
   const mat=(c,o)=>new T.MeshStandardMaterial({color:c,roughness:.6,...o}),alu=mat(0xc2c8cf,{metalness:.6,roughness:.35}),dark=mat(0x2a2e33,{roughness:.7}),side=mat(0x8b939c,{metalness:.5,roughness:.45});
   const pw=(PLATE.w+28)*S3,ph=(PLATE.h+28)*S3,A=.04;
   // its own stand, left of the work plate and turned a little towards it
@@ -2251,7 +2254,7 @@ function buildLibrary3D(){const T=V3.T;if(V3.lib){V3.scene.remove(V3.lib);V3.lib
     const symH=chh*.3,compH=chh-symH-(nameOn?24:6)-12;
     // the part, scaled to its place if it is bigger (the cylinders)
     const c={id:0,type:t,x:0,y:0,rot:0,label:'',cfg:{...JSON.parse(JSON.stringify(d.cfg)),...(mir?{mir:true}:{})},st:d.init()};const [w,h]=d.dims(c);
-    const pl=new T.Mesh(new T.PlaneGeometry(1,1));const asp=thumbTex(t,mir?{mir:true}:null,pl)||h/w;
+    const pl=new T.Mesh(new T.PlaneGeometry(1,1));const asp=thumbTex(t,mir?{mir:true}:null,pl)||h/w;pl.userData.lib={t,over:mir?{mir:true}:null};V3.libHits.push(pl);
     const ex=d.cyl?c.cfg.stroke+90:0,tw=w+36+ex,th=h+36,sc=Math.min(1,(cw*.92)/tw,compH/th),W3=tw*sc*S3,H3=th*sc*S3;
     pl.scale.set(W3,H3,1);const p0=pl3(cx,cy0+8+compH/2,FACE);pl.position.copy(p0);board.add(pl);
     const bx=new T.Mesh(new T.BoxGeometry(w*sc*S3*.95,h*sc*S3*.95,FACE-.003),mat(0x9aa2ab,{metalness:.3}));bx.position.copy(pl3(cx-(ex*sc)/2,cy0+8+compH/2,(FACE-.003)/2));if(!d.cyl)board.add(bx);
@@ -2274,7 +2277,7 @@ function buildLibrary3D(){const T=V3.T;if(V3.lib){V3.scene.remove(V3.lib);V3.lib
    cols.forEach((col,r)=>{const y=y0-r*rh-.06;const bar=new T.Mesh(new T.BoxGeometry(RW,A*.6,A*.6),alu);bar.position.set(0,y,0);rack.add(bar);
      const cm=mat(TUBECOL[col][1],{roughness:.4});
      lens.forEach((L,i)=>{const x=-RW/2+.08+(i+.5)*cw,rr=.028+L/1200*.035;const hook=new T.Mesh(new T.BoxGeometry(.01,.01,.06),alu);hook.position.set(x,y,.04);rack.add(hook);
-       const coil=new T.Group();for(let k=0;k<3;k++){const tor=new T.Mesh(new T.TorusGeometry(rr-k*.0035,.003,6,36),cm);tor.position.z=k*.006;coil.add(tor)}coil.position.set(x,y-rr+.004,.06);rack.add(coil)})})}
+       const coil=new T.Group();for(let k=0;k<3;k++){const tor=new T.Mesh(new T.TorusGeometry(rr-k*.0035,.003,6,36),cm);tor.position.z=k*.006;coil.add(tor)}coil.position.set(x,y-rr+.004,.06);rack.add(coil);const hb=new T.Mesh(new T.BoxGeometry(2*rr+.02,2*rr+.02,.05),new T.MeshBasicMaterial({visible:false}));hb.position.copy(coil.position);hb.userData.tube={len:L,col};rack.add(hb);V3.rackHits.push(hb)})})}
 }
 
 function resize3D(){if(!V3.R||!V3.on||V3.R.xr.isPresenting)return;const r=$('stage').getBoundingClientRect();V3.R.setSize(r.width,r.height,false);V3.cam.aspect=r.width/Math.max(1,r.height);V3.cam.updateProjectionMatrix()}
@@ -2286,29 +2289,135 @@ function pick3D(ray){const faces=[...V3.comps.values()].map(o=>o.face).filter(Bo
     if(lx>=b.x-4&&lx<=b.x+b.width+4&&ly>=b.y-4&&ly<=b.y+b.height+4){const a=b.width*b.height;if(!best||a<best.a)best={n,a}}}
   return {c,n:best&&best.n,point:hit.point,dist:hit.distance}}
 function pressCtl(h,who){if(!h||!h.n)return false;const c=h.c,d=DEFS[c.type];
-  if(h.n==='lock'){if(c.fall){toast('Put it back on the plate first (in 2D)');return true}pushUndo();c.locked=!c.locked;toast(c.locked?\`\${c.label||d.name} locked to the plate\`:\`\${c.label||d.name} released\`);dirty=true;return true}
+  if(h.n==='lock'){if(c.fall){toast('Put it back on the plate first');return true}pushUndo();c.locked=!c.locked;toast(c.locked?\`\${c.label||d.name} locked to the plate\`:\`\${c.label||d.name} released\`);dirty=true;return true}
   if(d.ctl){const r=d.ctl(c,h.n,true);if(r==='cfg')refreshInspector()}V3.press.set(who,{c,n:h.n});dirty=true;return true}
 function releaseCtl(who){const p=V3.press.get(who);if(!p)return;V3.press.delete(who);const d=DEFS[p.c.type];if(d.ctl)d.ctl(p.c,p.n,false);dirty=true}
 function releaseAll3D(){for(const k of [...V3.press.keys()])releaseCtl(k)}
 function ctrlRay(c){const T=V3.T,m=new T.Matrix4().extractRotation(c.matrixWorld);V3.ray.ray.origin.setFromMatrixPosition(c.matrixWorld);V3.ray.ray.direction.set(0,0,-1).applyMatrix4(m);return V3.ray}
 function vrPress(c,i){pressCtl(pick3D(ctrlRay(c)),'c'+i)}
 function vrRelease(i){releaseCtl('c'+i)}
+// ---- building in VR: the grip button (under the middle finger) takes hold of what the ray points
+// at - a part on the plate or in the library, a tube coil in the rack, a tube end, or (Easy) a free
+// fitting to pull a tube from. Let go over the plate to put it there - it snaps to the slots as in
+// 2D - or over the library to put a part back. The trigger still works the buttons, switches and
+// the blue fastening knobs.
+V3.grab={};
+function platePt(ray){const P=V3.plate;if(!P)return null;const o=ray.ray.origin.clone().sub(P.position),d=ray.ray.direction;
+  if(d.z>-1e-4)return null;const t=(FACE-o.z)/d.z;if(t<0||t>8)return null;
+  return {x:(o.x+d.x*t)/S3+PLATE.w/2,y:PLATE.h/2-(o.y+d.y*t)/S3,dist:t}}
+const onPlate3=w=>!!w&&w.x>-30&&w.x<PLATE.w+30&&w.y>-30&&w.y<PLATE.h+30;
+function vrPortAt(w,excl,r){let best=null,bd=r||30;
+  for(const c of M.comps)for(const p of ports(c)){if(p.t==='sil')continue;if(excl&&sameEnd(excl,c.id,p.k))continue;
+    const pw=portWorld(c,p),d=Math.hypot(pw.x-w.x,pw.y-w.y);if(d<bd){bd=d;best={c,p,pw}}}
+  return best}
+function vrTubeEndAt(w,r){let best=null,bd=r||24;
+  for(const t of M.tubes)for(const e of ['a','b']){const p=endWorld(t[e]);if(!p)continue;const d=Math.hypot(p.x-w.x,p.y-w.y);if(d<bd){bd=d;best={t,e}}}
+  return best}
+// what the ray points at, nearest first: something to operate (n), to take hold of, or nothing
+function vrTarget(ray){const cand=[];
+  const h1=ray.intersectObjects([...(V3.libHits||[]),...(V3.rackHits||[])],false)[0];
+  if(h1)cand.push({kind:h1.object.userData.lib?'lib':'coil',o:h1.object.userData,dist:h1.distance});
+  const w=platePt(ray);
+  if(onPlate3(w)){const te=vrTubeEndAt(w);
+    if(te)cand.push({kind:'end',...te,w,dist:w.dist-.05});
+    else{const pt=vrPortAt(w,null,20);if(pt&&!tubeAt(pt.c.id,pt.p.k))cand.push({kind:'port',...pt,w,dist:w.dist-.05})}}
+  const hc=pick3D(ray);if(hc)cand.push({kind:hc.n?'ctl':'comp',c:hc.c,n:hc.n,w,dist:hc.dist});
+  cand.sort((a,b)=>a.dist-b.dist);return cand[0]||null}
+function buzz(i,a){try{const s=V3.ctrls[i].userData.src,h=s&&s.gamepad&&s.gamepad.hapticActuators&&s.gamepad.hapticActuators[0];if(h&&h.pulse)h.pulse(a||.4,40)}catch{}}
+// messages inside the headset: a small sign that floats in front of you for a moment
+function vrToast(s){try{if(!V3.R||!V3.R.xr.isPresenting)return}catch{return}
+  if(V3.msg){V3.cam.remove(V3.msg);V3.msg.geometry.dispose();V3.msg.material.map.dispose();V3.msg.material.dispose()}
+  const m=label3D(s,.42,.06,{bold:false,bg:'#1f2733',fg:'#ffffff'});m.material=new V3.T.MeshBasicMaterial({map:m.material.map,depthTest:false,transparent:true,opacity:.92});
+  m.renderOrder=999;m.position.set(0,-.17,-.65);V3.cam.add(m);V3.msg=m;clearTimeout(V3.msgT);
+  V3.msgT=setTimeout(()=>{if(V3.msg===m){V3.cam.remove(m);m.geometry.dispose();m.material.map.dispose();m.material.dispose();V3.msg=null}},Math.max(2600,s.length*70))}
+function makeGhost(t,over){const T=V3.T,d=DEFS[t],c={type:t,cfg:{...JSON.parse(JSON.stringify(d.cfg)),...(over||{})},st:d.init()},[W,H]=d.dims(c),ex=d.cyl?c.cfg.stroke+90:0;
+  const m=new T.Mesh(new T.PlaneGeometry(1,1));thumbTex(t,over,m);m.material.opacity=.65;m.material.transparent=true;m.material.depthTest=false;m.renderOrder=5;
+  m.scale.set((W+36+ex)*S3,(H+36)*S3,1);m.visible=false;V3.plate.add(m);return {m,W,H,ex}}
+function dropGhost(g){if(!g)return;V3.plate.remove(g.m);g.m.geometry.dispose();if(g.m.material.map)g.m.material.map.dispose();g.m.material.dispose()}
+function vrGrab(ctl,i){if(V3.grab[i])return;const ray=ctrlRay(ctl),h=vrTarget(ray);if(!h){buzz(i,.1);return}
+  if(h.kind==='comp'||h.kind==='ctl'){const c=h.c,w=h.w||platePt(ray);
+    if(c.locked){vrToast('Fastened to the plate – press its blue knob with the trigger to release it');buzz(i,.15);return}
+    if(VRHELD.has(c)||!w)return;
+    V3.grab[i]={kind:'comp',c,ox:w.x-c.x,oy:w.y-c.y,snap:snapshot(),moved:false};VRHELD.add(c);if(c.fall||c.tilt){delete c.fall;c.tilt=0}select({c:c.id});buzz(i,.5);return}
+  if(h.kind==='lib'){const {t,over}=h.o.lib;if(remaining(t)===0){vrToast('No more of those in the kit – put one back first');buzz(i,.15);return}
+    V3.grab[i]={kind:'lib',t,over,ghost:makeGhost(t,over)};buzz(i,.5);return}
+  if(h.kind==='coil'){const {len,col}=h.o.tube;if(tubesLeft(len)===0){vrToast(\`No more \${len} mm tubes in the kit\`);buzz(i,.15);return}
+    V3.grab[i]={kind:'tube',from:null,len,col,cur:null};vrToast(\`Tube \${len} mm – point at a fitting and let go to push one end in\`);buzz(i,.5);return}
+  if(h.kind==='end'){const t=h.t;pushUndo();M.tubes=M.tubes.filter(q=>q!==t);
+    V3.grab[i]={kind:'tube',from:h.e==='a'?t.b:t.a,len:t.len||null,col:t.col,cur:endWorld(t[h.e]),detached:true};buzz(i,.5);dirty=true;return}
+  if(h.kind==='port'){if(M.level!=='easy'){vrToast('Medium/Hard: take a tube from the rack on the right');buzz(i,.15);return}
+    if(tubesLeft(null)===0){vrToast('All the tubes in the kit are in use – free one up first');return}
+    pushUndo();V3.grab[i]={kind:'tube',from:{c:h.c.id,k:h.p.k},len:null,col:'blue',cur:h.pw};buzz(i,.5)}}
+// while held: follow the ray
+function vrHold(i){const g=V3.grab[i];if(!g)return;const ray=ctrlRay(V3.ctrls[i]),w=platePt(ray),on=onPlate3(w);
+  if(g.kind==='comp'){const c=g.c,lh=V3.lib&&ray.intersectObject(V3.lib,true)[0];const ret=!!lh&&(!on||lh.distance<w.dist);
+    if(ret&&!g.ret)vrToast('Let go to put it back in the library');g.ret=ret;if(ret||!on)return;
+    const nx=Math.round(w.x-g.ox),ny=Math.round((w.y-g.oy)/SLOT)*SLOT;
+    if(nx!==c.x||ny!==c.y){const ox=c.x,oy=c.y;c.x=nx;c.y=ny;if(fitTubes(c)){g.moved=true;dirty=true}else{c.x=ox;c.y=oy;if(!g.warned){g.warned=1;vrToast('A tube is too short to move it further');buzz(i,.2)}}}
+    return}
+  if(g.kind==='lib'){const G=g.ghost;G.m.visible=on;if(!on)return;g.w=w;
+    const x=Math.round(w.x-G.W/2),y=Math.round((w.y-G.H/2)/SLOT)*SLOT;G.m.position.copy(pl3(x+G.W/2+G.ex/2,y+G.H/2,FACE+.012));return}
+  if(g.kind==='tube'){g.hover=null;g.tooFar=false;if(!on){g.cur=null;vrTubePreview(g);return}let cur={x:w.x,y:w.y};
+    if(g.from&&g.len){const o=endWorld(g.from);if(o){const L=g.len-2,dd=Math.hypot(cur.x-o.x,cur.y-o.y);
+      if(dd>L){if(!isPort(g.from)){const [ux,uy]=unit(o.x-cur.x,o.y-cur.y);g.from={x:cur.x+ux*L,y:cur.y+uy*L}}else{const [ux,uy]=unit(cur.x-o.x,cur.y-o.y);cur={x:o.x+ux*L,y:o.y+uy*L}}}}}
+    g.cur=cur;let h=vrPortAt(w,g.from,30);if(h&&tubeAt(h.c.id,h.p.k))h=null;
+    if(h&&g.len&&g.from&&isPort(g.from)){const o=endWorld(g.from);if(o&&Math.hypot(h.pw.x-o.x,h.pw.y-o.y)>g.len-2){g.tooFar=true;h=null}}
+    if(h&&(!g.hover||g.hover.c!==h.c||g.hover.p.k!==h.p.k))buzz(i,.15);g.hover=h;vrTubePreview(g)}}
+function vrTubePreview(g){const T=V3.T;if(g.prev){V3.plate.remove(g.prev);g.prev.geometry.dispose();g.prev.material.dispose();g.prev=null}
+  if(!V3.portMark){V3.portMark=new T.Mesh(new T.TorusGeometry(.012,.0025,8,24),new T.MeshBasicMaterial({color:0x4ade80,depthTest:false}));V3.portMark.renderOrder=6;V3.plate.add(V3.portMark)}
+  const hv=g.hover;V3.portMark.visible=!!hv;if(hv)V3.portMark.position.copy(pl3(hv.pw.x,hv.pw.y,FACE+.03));
+  if(!g.cur)return;const col=(TUBECOL[g.col]||TUBECOL.blue)[1],mat=new T.MeshStandardMaterial({color:col,roughness:.45,transparent:true,opacity:.85});
+  const B=hv?hv.pw:g.cur,o=g.from&&endWorld(g.from);
+  if(!o){g.prev=new T.Mesh(new T.TorusGeometry(.022,.004,8,28),mat);g.prev.position.copy(pl3(B.x,B.y,FACE+.03));V3.plate.add(g.prev);return}
+  const L=Math.hypot(B.x-o.x,B.y-o.y)*S3,pts=[0,.25,.5,.75,1].map(k=>pl3(o.x+(B.x-o.x)*k,o.y+(B.y-o.y)*k,FACE+.006+Math.min(.04,L*.08)*Math.sin(Math.PI*k)));
+  g.prev=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),24,.0028,7,false),mat);V3.plate.add(g.prev)}
+function vrDrop(i){const g=V3.grab[i];if(!g)return;delete V3.grab[i];
+  if(g.kind==='comp'){const c=g.c;VRHELD.delete(c);
+    if(g.ret){Object.assign(c,JSON.parse(g.snap).comps.find(q=>q.id===c.id)||{});undoS.push(g.snap);redoS=[];updBtns();removeComp(c);select(null);dirty=true;buzz(i,.4);return}
+    if(g.moved){if(c.type==='roll')glideToCam(c);undoS.push(g.snap);redoS=[];updBtns();dirty=true;buzz(i,.3);
+      if(M.level!=='easy'&&!c.locked&&!V3.toldLock){V3.toldLock=true;vrToast('Fasten it: press the blue knob with the trigger')}}
+    return}
+  if(g.kind==='lib'){const G=g.ghost,ok=G.m.visible&&g.w;dropGhost(G);if(!ok)return;addAt(g.t,{x:g.w.x,y:g.w.y},g.over);buzz(i,.4);
+    if(M.level!=='easy'&&!V3.toldLock){V3.toldLock=true;vrToast('Fasten it: press the blue knob with the trigger')}return}
+  if(g.kind==='tube'){if(g.prev){V3.plate.remove(g.prev);g.prev.geometry.dispose();g.prev.material.dispose()}if(V3.portMark)V3.portMark.visible=false;
+    const h=g.hover,lenP=g.len?{len:g.len}:{};
+    if(!g.from){if(!g.cur){return}pushUndo();
+      if(h){const pw=h.pw,drop=Math.min(g.len*.45,140);M.tubes.push({id:M.nid++,a:{c:h.c.id,k:h.p.k},b:{x:pw.x,y:pw.y+drop},col:g.col,...lenP});autoLock(h.c);
+        vrToast('One end is in – grip the loose end and push it into the next fitting');buzz(i,.6)}
+      else{const hl=g.len*.3;M.tubes.push({id:M.nid++,a:{x:g.cur.x-hl,y:g.cur.y},b:{x:g.cur.x+hl,y:g.cur.y},col:g.col,...lenP})}
+      updBtns();dirty=true;return}
+    if(h){M.tubes.push({id:M.nid++,a:g.from,b:{c:h.c.id,k:h.p.k},col:g.col,...lenP});autoLock(h.c);if(isPort(g.from))autoLock(byId(g.from.c));buzz(i,.6)}
+    else if(g.detached){const p=g.cur||endWorld(g.from);M.tubes.push({id:M.nid++,a:g.from,b:{x:p.x,y:p.y},col:g.col,...lenP})}
+    else{undoS.pop()}
+    if(g.tooFar)vrToast('The tube does not reach that far');updBtns();dirty=true}}
+function vrDropAll(){for(const k of Object.keys(V3.grab))vrDrop(+k)}
 // What happens on the way into VR is shown in the bar under the 3D view (a toast is gone too fast to read).
 function vrSay(t){const e=$('vrMsg');e.textContent=t;e.hidden=!t}
 async function enterVR(){if(!navigator.xr)return;let s=null;
   V3.vrErr=false;try{vrSay('Asking for the headset…');
     s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});
     vrSay('Starting – put on the headset');
-    s.addEventListener('end',()=>{releaseAll3D();V3.rig.position.set(0,0,0);V3.rig.rotation.set(0,0,0);resize3D();if(!V3.vrErr)vrSay('VR ended')});
+    s.addEventListener('end',()=>{vrDropAll();releaseAll3D();V3.rig.position.set(0,0,0);V3.rig.rotation.set(0,0,0);resize3D();if(!V3.vrErr)vrSay('VR ended')});
     // the floor as the reference if the headset gives it, otherwise where the head is (then lifted to standing height)
     let floor=true;try{await s.requestReferenceSpace('local-floor')}catch{floor=false}
     vrSay('Connecting the 3D view to the headset…');
     V3.R.xr.setReferenceSpaceType(floor?'local-floor':'local');await V3.R.xr.setSession(s);
-    V3.rig.position.set(0,floor?0:1.6,.55);V3.rig.rotation.set(0,0,0);V3.cam.position.set(0,0,0);V3.cam.rotation.set(0,0,0);
-    vrSay('In VR'+(floor?'':' (no floor height from the headset – standing height assumed)'))}
+    V3.vrBase=floor?0:1.6;V3.lift=vrSavedLift();V3.vrT=0;V3.autoDone=V3.lift!==null;if(V3.lift===null)V3.lift=0;
+    V3.rig.position.set(0,V3.vrBase-V3.lift,.55);V3.rig.rotation.set(0,0,0);V3.cam.position.set(0,0,0);V3.cam.rotation.set(0,0,0);
+    vrSay('In VR'+(floor?'':' (no floor height from the headset – standing height assumed)')+' · grip: take and place parts and tubes · trigger: press, switch, fasten · right stick up/down: plate height')
+    setTimeout(()=>vrToast('Grip: take and place parts and tubes · Trigger: press, switch and fasten'),1500)}
   catch(e){console.error(e);V3.vrErr=true;vrSay('VR could not start: '+(e&&(e.name?e.name+' – ':'')+(e.message||e)));try{if(s)await s.end()}catch{}}}
-// thumbsticks: left walks, right turns in steps
+// Height: the world is lifted by V3.lift metres (the rig lowered). A headset whose floor is set wrong
+// puts the plate at the wrong height, so a standing head that comes out implausibly high or low is
+// moved to 1.65 m once; the right stick up/down then fine-tunes in 5 cm steps (kept for this browser).
+function vrSavedLift(){try{const v=localStorage.getItem('pgl.vrLift');return v===null?null:+v||0}catch{return null}}
+function vrSetLift(v,save){V3.lift=Math.max(-1.5,Math.min(1.5,v));V3.rig.position.y=V3.vrBase-V3.lift;
+  try{if(save===null)localStorage.removeItem('pgl.vrLift');else if(save)localStorage.setItem('pgl.vrLift',V3.lift.toFixed(3))}catch{}}
+function vrAutoHeight(){const p=new V3.T.Vector3();V3.cam.getWorldPosition(p);const h=p.y;
+  if(h>2.0||h<1.3)vrSetLift(V3.lift+(h-1.65),false);V3.autoDone=true}
+// thumbsticks: left walks, right turns in steps and raises/lowers the plate
 function vrSticks(dt){const s=V3.R.xr.getSession();if(!s)return;
+  V3.vrT=(V3.vrT||0)+dt;if(!V3.autoDone&&V3.vrT>1.2)vrAutoHeight();
   for(const src of s.inputSources){const g=src.gamepad;if(!g)continue;
     // a thumbstick (Quest, Index) is axes 2/3; a touchpad (Vive wands) axes 0/1 - used only while pressed, as a touch alone drifts
     let ax=g.axes[2]||0,ay=g.axes[3]||0;
@@ -2317,7 +2426,11 @@ function vrSticks(dt){const s=V3.R.xr.getSession();if(!s)return;
       V3.rig.position.addScaledVector(dir,-ay*dt*1.1).addScaledVector(right,ax*dt*1.1)}
     if(src.handedness==='right'){if(Math.abs(ax)>.7&&!V3.turned){V3.turned=true;const T=V3.T,p=new T.Vector3();V3.cam.getWorldPosition(p);
         const a=-Math.sign(ax)*Math.PI/6;V3.rig.position.sub(p).applyAxisAngle(new T.Vector3(0,1,0),a).add(p);V3.rig.rotation.y+=a}
-      else if(Math.abs(ax)<.3)V3.turned=false}}}
+      else if(Math.abs(ax)<.3)V3.turned=false;
+      if(Math.abs(ay)>.7&&Math.abs(ax)<.5&&!V3.lifted){V3.lifted=true;vrSetLift(V3.lift-Math.sign(ay)*.05,true)}
+      else if(Math.abs(ay)<.3)V3.lifted=false;
+      const click=g.buttons[3]&&g.buttons[3].pressed&&g.axes.length>=4;
+      if(click&&!V3.hReset){V3.hReset=true;vrSetLift(0,null);vrAutoHeight()}else if(!click)V3.hReset=false}}}
 // ---- keeping the 3D scene in step with the plate
 function sync3D(now){const T=V3.T;const live=new Set();
   for(const c of M.comps){live.add(c.id);let o=V3.comps.get(c.id);const d=DEFS[c.type],[w,h]=dims(c);
@@ -2375,7 +2488,8 @@ function updCyl3D(o,c){const S=c.cfg.stroke,tip=cylTip(c),cb=tip-CAM.len,x0=S+11
   o.cam.scale.y=CAM.len;o.cam.position.x=o.X((cb+tip)/2)}
 function frame3D(t,xf){const now=performance.now();if(V3.R.xr.isPresenting){tick();vrSticks(Math.min(.05,(now-(V3.lt||now))/1000))}V3.lt=now;
   if(!V3.R.xr.isPresenting){const o=V3.orbit,cam=V3.cam;cam.position.set(o.tx+o.dist*Math.sin(o.yaw)*Math.cos(o.pitch),o.ty-o.dist*Math.sin(o.pitch),o.tz+o.dist*Math.cos(o.yaw)*Math.cos(o.pitch));cam.lookAt(o.tx,o.ty,o.tz)}
-  else for(const c of V3.ctrls){const h=pick3D(ctrlRay(c));c.userData.ray.scale.z=h?h.dist:2.5;c.userData.ray.material.color.set(h&&h.n?0x4ade80:0xffd84a)}
+  else V3.ctrls.forEach((c,i)=>{if(V3.grab[i]){vrHold(i);const w=platePt(ctrlRay(c));c.userData.ray.scale.z=w?w.dist:2.5;c.userData.ray.material.color.set(0xffa23a);return}
+    const h=vrTarget(ctrlRay(c));c.userData.ray.scale.z=h?h.dist:2.5;c.userData.ray.material.color.set(!h?0xffd84a:h.kind==='ctl'?0x4ade80:0x5ec8ff)})
   if(V3.libSig!==palSignature())buildLibrary3D();
   sync3D(now);V3.R.render(V3.scene,V3.cam)}
 $('b3d').onclick=toggle3D;$('bVR').onclick=enterVR;
