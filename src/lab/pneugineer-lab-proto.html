@@ -2271,11 +2271,21 @@ async function enterVR(){if(!navigator.xr)return;let s=null;
     let floor=true;try{await s.requestReferenceSpace('local-floor')}catch{floor=false}
     vrSay('Connecting the 3D view to the headset…');
     V3.R.xr.setReferenceSpaceType(floor?'local-floor':'local');await V3.R.xr.setSession(s);
-    V3.rig.position.set(0,floor?0:1.6,.55);V3.rig.rotation.set(0,0,0);V3.cam.position.set(0,0,0);V3.cam.rotation.set(0,0,0);
-    vrSay('In VR'+(floor?'':' (no floor height from the headset – standing height assumed)'))}
+    V3.vrBase=floor?0:1.6;V3.lift=vrSavedLift();V3.vrT=0;V3.autoDone=V3.lift!==null;if(V3.lift===null)V3.lift=0;
+    V3.rig.position.set(0,V3.vrBase-V3.lift,.55);V3.rig.rotation.set(0,0,0);V3.cam.position.set(0,0,0);V3.cam.rotation.set(0,0,0);
+    vrSay('In VR'+(floor?'':' (no floor height from the headset – standing height assumed)')+' · right stick up/down: raise/lower the plate, press the stick: automatic height')}
   catch(e){console.error(e);V3.vrErr=true;vrSay('VR could not start: '+(e&&(e.name?e.name+' – ':'')+(e.message||e)));try{if(s)await s.end()}catch{}}}
-// thumbsticks: left walks, right turns in steps
+// Height: the world is lifted by V3.lift metres (the rig lowered). A headset whose floor is set wrong
+// puts the plate at the wrong height, so a standing head that comes out implausibly high or low is
+// moved to 1.65 m once; the right stick up/down then fine-tunes in 5 cm steps (kept for this browser).
+function vrSavedLift(){try{const v=localStorage.getItem('pgl.vrLift');return v===null?null:+v||0}catch{return null}}
+function vrSetLift(v,save){V3.lift=Math.max(-1.5,Math.min(1.5,v));V3.rig.position.y=V3.vrBase-V3.lift;
+  try{if(save===null)localStorage.removeItem('pgl.vrLift');else if(save)localStorage.setItem('pgl.vrLift',V3.lift.toFixed(3))}catch{}}
+function vrAutoHeight(){const p=new V3.T.Vector3();V3.cam.getWorldPosition(p);const h=p.y;
+  if(h>2.0||h<1.3)vrSetLift(V3.lift+(h-1.65),false);V3.autoDone=true}
+// thumbsticks: left walks, right turns in steps and raises/lowers the plate
 function vrSticks(dt){const s=V3.R.xr.getSession();if(!s)return;
+  V3.vrT=(V3.vrT||0)+dt;if(!V3.autoDone&&V3.vrT>1.2)vrAutoHeight();
   for(const src of s.inputSources){const g=src.gamepad;if(!g)continue;
     // a thumbstick (Quest, Index) is axes 2/3; a touchpad (Vive wands) axes 0/1 - used only while pressed, as a touch alone drifts
     let ax=g.axes[2]||0,ay=g.axes[3]||0;
@@ -2284,7 +2294,11 @@ function vrSticks(dt){const s=V3.R.xr.getSession();if(!s)return;
       V3.rig.position.addScaledVector(dir,-ay*dt*1.1).addScaledVector(right,ax*dt*1.1)}
     if(src.handedness==='right'){if(Math.abs(ax)>.7&&!V3.turned){V3.turned=true;const T=V3.T,p=new T.Vector3();V3.cam.getWorldPosition(p);
         const a=-Math.sign(ax)*Math.PI/6;V3.rig.position.sub(p).applyAxisAngle(new T.Vector3(0,1,0),a).add(p);V3.rig.rotation.y+=a}
-      else if(Math.abs(ax)<.3)V3.turned=false}}}
+      else if(Math.abs(ax)<.3)V3.turned=false;
+      if(Math.abs(ay)>.7&&Math.abs(ax)<.5&&!V3.lifted){V3.lifted=true;vrSetLift(V3.lift-Math.sign(ay)*.05,true)}
+      else if(Math.abs(ay)<.3)V3.lifted=false;
+      const click=g.buttons[3]&&g.buttons[3].pressed&&g.axes.length>=4;
+      if(click&&!V3.hReset){V3.hReset=true;vrSetLift(0,null);vrAutoHeight()}else if(!click)V3.hReset=false}}}
 // ---- keeping the 3D scene in step with the plate
 function sync3D(now){const T=V3.T;const live=new Set();
   for(const c of M.comps){live.add(c.id);let o=V3.comps.get(c.id);const d=DEFS[c.type],[w,h]=dims(c);
