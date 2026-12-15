@@ -2273,7 +2273,13 @@ function buildLibrary3D(){const T=V3.T;if(V3.lib){V3.scene.remove(V3.lib);V3.lib
     const pl=new T.Mesh(new T.PlaneGeometry(1,1));const asp=thumbTex(t,mir?{mir:true}:null,pl)||h/w;pl.userData.lib={t,over:mir?{mir:true}:null};V3.libHits.push(pl);
     const ex=d.cyl?c.cfg.stroke+90:0,tw=w+36+ex,th=h+36,sc=Math.min(1,(cw*.92)/tw,compH/th),W3=tw*sc*S3,H3=th*sc*S3;
     pl.scale.set(W3,H3,1);const p0=pl3(cx,cy0+8+compH/2,FACE);pl.position.copy(p0);board.add(pl);
-    const bx=new T.Mesh(new T.BoxGeometry(w*sc*S3*.95,h*sc*S3*.95,FACE-.003),mat(0x9aa2ab,{metalness:.3}));bx.position.copy(pl3(cx-(ex*sc)/2,cy0+8+compH/2,(FACE-.003)/2));if(!d.cyl)board.add(bx);
+    // the part itself, built as on the plate and scaled to its place; the picture stays as an invisible
+    // target for pointing, and shows (faded) when none are left in the kit
+    let model=null;
+    if(r!==0)try{const c3={...c,label:''},o=d.cyl?makeCyl3D(c3):makeComp3D(c3);V3.plate.remove(o.g);
+      if(d.cyl)updCyl3D(o,c3);else upd3D(o,c3);if(o.tex)paintComp(o,c3);
+      o.g.scale.setScalar(sc);o.g.position.copy(pl3(cx-(ex*sc)/2,cy0+8+compH/2,0));board.add(o.g);pl.material.visible=false;model=o}catch(e){console.error(e)}
+    if(!model){const bx=new T.Mesh(new T.BoxGeometry(w*sc*S3*.95,h*sc*S3*.95,FACE-.003),mat(0x9aa2ab,{metalness:.3}));bx.position.copy(pl3(cx-(ex*sc)/2,cy0+8+compH/2,(FACE-.003)/2));if(!d.cyl)board.add(bx)}
     if(r===0){pl.material.transparent=true;pl.material.opacity=.3}
     // its symbol, on a white card below it
     const sy=new T.Mesh(new T.PlaneGeometry(1,1));const sa=symbolTex(t,!!mir,sy);
