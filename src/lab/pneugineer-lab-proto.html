@@ -366,6 +366,18 @@ function portsSvg(c){
   return s;
 }
 
+// The 3D view builds a part from what its 2D drawing is made of: while CAP3.on, the helpers below
+// note their calls (valve bodies, aluminium caps, knobs, gauges, screws) as well as drawing them.
+const CAP3={on:false,list:null};
+for(const k of ['body','alu','knob','gauge','screw']){const f=D[k];D[k]=function(...a){if(CAP3.on)CAP3.list.push([k,...a]);return f.apply(this,a)}}
+function prims3(c){const d=DEFS[c.type];CAP3.on=true;CAP3.list=[];try{d.draw(c,null)}catch{}finally{CAP3.on=false}return CAP3.list}
+// raised blocks: listed by hand for a few parts, otherwise each valve body (13 mm) and aluminium cap
+// (7 mm; 11 mm when it is the part's only body)
+function raise3(c){if(RAISE3[c.type])return RAISE3[c.type];const key=c.type+(c.cfg.mir?'m':'');if(RAISE3C[key])return RAISE3C[key];
+  const P=prims3(c),hasBody=P.some(q=>q[0]==='body'),out=[];
+  for(const [k,x,y,w,h,r] of P){if(k==='body')out.push([x,y,w,h,.013,r??5]);else if(k==='alu')out.push([x,y,w,h,hasBody?.007:.011,r??4])}
+  return RAISE3C[key]=out}
+const RAISE3C={};
 // ------------------------------------------------------------------ component definitions
 const P_=(k,x,y,d,t='fit',lab=k,extra={})=>({k,x,y,d,t,lab,...extra});
 const valve32Links=(act,no)=>((act?1:0)^(no?1:0))?[['1','2',1,1]]:[['2','3',1,1]];
@@ -2199,9 +2211,10 @@ function thumbTex(type,over,mesh){const svg=thumb(type,over),m=/viewBox="([-\d.]
   svgImage(full,W,H,img=>{cv.getContext('2d').drawImage(img,0,0,W,H);tex.needsUpdate=true});
   mesh.material=new V3.T.MeshStandardMaterial({map:tex,transparent:true,alphaTest:.35,roughness:.6});return vh/vw}
 function symbolTex(t,mir,mesh){const svg=labSymbol(t,mir);if(!svg)return false;const m=/viewBox="([-\d.]+) ([-\d.]+) ([\d.]+) ([\d.]+)"/.exec(svg);if(!m)return false;
-  const W=384,H=Math.round(W*(+m[4])/(+m[3]));const {cv,tex}=canvasTex(W,H);const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);tex.needsUpdate=true;
-  svgImage(svg.replace('<svg ',`<svg width="${W}" height="${H}" `),W,H,img=>{g.drawImage(img,0,0,W,H);tex.needsUpdate=true});
-  mesh.material=new V3.T.MeshStandardMaterial({map:tex,roughness:.85});return H/W}
+  const W=768,H=Math.round(W*(+m[4])/(+m[3]));const {cv,tex}=canvasTex(W,H);const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);tex.needsUpdate=true;
+  // drawn a few times a pixel or two apart: the thin schematic lines come out bolder and easier to read at a distance
+  svgImage(svg.replace('<svg ',`<svg width="${W}" height="${H}" `),W,H,img=>{for(const [dx,dy] of [[0,0],[1.2,0],[0,1.2],[1.2,1.2]])g.drawImage(img,dx,dy,W,H);tex.needsUpdate=true});
+  mesh.material=new V3.T.MeshBasicMaterial({map:tex});return H/W}
 function buildLibrary3D(){const T=V3.T;if(V3.lib){V3.scene.remove(V3.lib);V3.lib.traverse(m=>{if(m.geometry)m.geometry.dispose();if(m.material&&m.material.map&&m.material.map!==V3.plateTex)m.material.map.dispose()})}
   V3.libSig=palSignature();V3.libHits=[];V3.rackHits=[];const lv=M.level||'easy',catOn=lv==='easy',nameOn=lv!=='hard';
   const mat=(c,o)=>new T.MeshStandardMaterial({color:c,roughness:.6,...o}),alu=mat(0xc2c8cf,{metalness:.6,roughness:.35}),dark=mat(0x2a2e33,{roughness:.7}),side=mat(0x8b939c,{metalness:.5,roughness:.45});
@@ -2221,7 +2234,7 @@ function buildLibrary3D(){const T=V3.T;if(V3.lib){V3.scene.remove(V3.lib);V3.lib
   const items=[];for(const [t,d] of Object.entries(DEFS)){if(M.task&&!(M.task.inv[t]>0))continue;const r=remaining(t);items.push({t,d,r});if(t==='roll')items.push({t,d,r,mir:true})}
   const cols=Math.min(8,Math.max(4,Math.ceil(Math.sqrt(items.length*1.7)))),rows=Math.ceil(items.length/cols),cw=PLATE.w/cols,chh=PLATE.h/rows;
   items.forEach(({t,d,r,mir},k)=>{const i=k%cols,j=Math.floor(k/cols),cx=(i+.5)*cw,cy0=j*chh;
-    const symH=chh*.3,compH=chh-symH-(nameOn?24:6)-12;
+    const symH=chh*.44,compH=chh-symH-(nameOn?24:6)-12;
     // the part, scaled to its place if it is bigger (the cylinders)
     const c={id:0,type:t,x:0,y:0,rot:0,label:'',cfg:{...JSON.parse(JSON.stringify(d.cfg)),...(mir?{mir:true}:{})},st:d.init()};const [w,h]=d.dims(c);
     const pl=new T.Mesh(new T.PlaneGeometry(1,1));const asp=thumbTex(t,mir?{mir:true}:null,pl)||h/w;pl.userData.lib={t,over:mir?{mir:true}:null};V3.libHits.push(pl);
@@ -2231,7 +2244,7 @@ function buildLibrary3D(){const T=V3.T;if(V3.lib){V3.scene.remove(V3.lib);V3.lib
     if(r===0){pl.material.transparent=true;pl.material.opacity=.3}
     // its symbol, on a white card below it
     const sy=new T.Mesh(new T.PlaneGeometry(1,1));const sa=symbolTex(t,!!mir,sy);
-    if(sa){const sw=Math.min(cw*.86,symH/sa),sh=sw*sa;sy.scale.set(sw*S3,sh*S3,1);sy.position.copy(pl3(cx,cy0+chh-symH/2-(nameOn?22:4),.003));board.add(sy)}
+    if(sa){const sw=Math.min(cw*.96,(symH-4)/sa),sh=sw*sa;sy.scale.set(sw*S3,sh*S3,1);sy.position.copy(pl3(cx,cy0+chh-symH/2-(nameOn?22:4),.003));board.add(sy)}
     const txt=(nameOn?d.name+(mir?', mirrored':''):'')+(r!=null?(nameOn?'  ':'')+`× ${r}`:'');
     if(txt){const lb=label3D(txt,cw*.94*S3,20*S3,{bold:false,bg:r===0?'#d9dce0':'#f4f5f7'});lb.position.copy(pl3(cx,cy0+chh-10,.003));board.add(lb)}
   });
@@ -2436,19 +2449,15 @@ function roundedBox3D(w,h,d,r,bev){const T=V3.T,sh=new T.Shape(),x=-w/2,y=-h/2;r
 // the fittings, modelled: nut and blue collet (or a bronze silencer) pointing out of the housing
 // raised blocks per part, in the drawing's coordinates: [x,y,w,h,height (m),corner radius]
 const RAISE3={
-  v52b:[[20,52,28,46,.007,4],[152,52,28,46,.007,4],[45,36,110,78,.013,5]],
-  v52m:[[20,52,28,46,.007,4],[152,54,30,42,.006,4],[45,36,110,78,.013,5]],
   pb52:[[14,50,34,50,.007,4],[152,54,30,42,.006,4],[45,36,110,78,.013,5],[12,64,12,22,.008,1]],
-  v32p:[[20,46,28,38,.007,4],[124,48,22,34,.006,4],[45,30,80,70,.013,5]],
-  sel:[[20,28,80,84,.008,5]],
   btn:[[20,28,80,84,.008,5]],
-  roll:[[10,44,56,60,.011,4]],
+  sel:[[20,28,80,84,.008,5]],
 };
 // how high a side fitting's axis is: on a raised block, half way up it; on the part's top, just above
 // it; at the edge of the part (manifold, service unit...), beside the housing
 function fitZ(c,p){const [w,h]=dims(c);
   if(!(p.x>4&&p.x<w-4&&p.y>4&&p.y<h-4))return FITZ3;
-  for(const [x,y,ww,hh,ht] of RAISE3[c.type]||[])if(p.x>=x-2&&p.x<=x+ww+2&&p.y>=y-2&&p.y<=y+hh+2)return FACE+Math.max(.0045,ht/2);
+  for(const [x,y,ww,hh,ht] of raise3(c))if(p.x>=x-2&&p.x<=x+ww+2&&p.y>=y-2&&p.y<=y+hh+2)return FACE+Math.max(.0045,ht/2);
   return FACE+.0045}
 function fittings3D(c,g,X,Y,mats,topZ){const T=V3.T;
   const along=(x0,x1,r,m,seg)=>{const cy=new T.Mesh(new T.CylinderGeometry(r*S3,r*S3,(x1-x0)*S3,seg||20),m);cy.rotation.z=-Math.PI/2;cy.position.x=(x0+x1)/2*S3;return cy};
@@ -2468,8 +2477,23 @@ function skin(mesh,o){const T=V3.T;mesh.updateMatrix();const g=mesh.geometry,pos
   mesh.material=o.skinMat;return mesh}
 const KNOBCOL={green:0x1f9a46,red:0xc8312f,black:0x1d2024};
 function extras3D(c,o,g,X,Y){const T=V3.T,M3=V3.mat3,ty=c.type;
-  for(const [x,y,ww,hh,ht,r] of RAISE3[ty]||[]){const bev=Math.min(.0012,ht/4),m=new T.Mesh(roundedBox3D(ww*S3,hh*S3,ht,r*S3,bev));
+  const blocks=raise3(c),topAt=(x,y)=>{let z=FACE;for(const [bx,by,bw,bh,ht] of blocks)if(x>=bx&&x<=bx+bw&&y>=by&&y<=by+bh)z=Math.max(z,FACE+ht);return z};
+  for(const [x,y,ww,hh,ht,r] of blocks){const bev=Math.min(.0012,ht/4),m=new T.Mesh(roundedBox3D(ww*S3,hh*S3,ht,r*S3,bev));
     m.position.set(X(x+ww/2),Y(y+hh/2),FACE+bev);skin(m,o);m.userData.cid=c.id;g.add(m);o.picks.push(m)}
+  const turned=ty==='btn'||ty==='sel';
+  for(const q of prims3(c)){const [k]=q;
+    if(k==='knob'&&!turned){const [,cx,cy,r]=q,z=topAt(cx,cy),H=Math.max(.006,r*S3*.55);
+      const kn=new T.Mesh(new T.CylinderGeometry(r*S3,r*S3*1.04,H,40));kn.rotation.x=Math.PI/2;kn.position.set(X(cx),Y(cy),z+H/2);skin(kn,o);kn.userData.cid=c.id;g.add(kn);o.picks.push(kn);
+      const n=Math.max(14,Math.round(r*1.4));for(let i=0;i<n;i++){const a=i/n*Math.PI*2,rib=new T.Mesh(new T.BoxGeometry(1.4*S3,1.4*S3,H*.86),M3.foot);
+        rib.position.set(X(cx)+Math.cos(a)*r*S3*1.01,Y(cy)+Math.sin(a)*r*S3*1.01,z+H*.45);rib.rotation.z=a;g.add(rib)}}
+    if(k==='gauge'){const [,cx,cy,r]=q,z=topAt(cx,cy),R=(r+4)*S3;
+      const cs=new T.Mesh(new T.CylinderGeometry(R,R*1.03,.008,48));cs.rotation.x=Math.PI/2;cs.position.set(X(cx),Y(cy),z+.004);skin(cs,o);cs.userData.cid=c.id;g.add(cs);o.picks.push(cs);
+      const ring=new T.Mesh(new T.TorusGeometry(R-1.5*S3,1.8*S3,10,48),M3.nut);ring.position.set(X(cx),Y(cy),z+.008);g.add(ring);
+      const dome=new T.Mesh(new T.SphereGeometry(R*2.2,40,10,0,Math.PI*2,0,Math.asin(.42)),M3.glass);dome.rotation.x=Math.PI/2;dome.position.set(X(cx),Y(cy),z+.008-R*2.2*Math.cos(Math.asin(.42)));g.add(dome)}
+    if(k==='screw'){const [,sx,sy]=q,z=topAt(sx,sy),hd=new T.Mesh(new T.SphereGeometry(4.6*S3,16,8,0,Math.PI*2,0,Math.PI/2));hd.rotation.x=Math.PI/2;hd.scale.y=.4;hd.position.set(X(sx),Y(sy),z);skin(hd,o);g.add(hd)}}
+  if(ty==='supply'){const bowl=new T.Mesh(roundedBox3D(40*S3,44*S3,.016,14*S3,.003),M3.glass);bowl.position.set(X(51),Y(182),FACE+.003);g.add(bowl);
+    const cup=new T.Mesh(roundedBox3D(26*S3,9*S3,.008,4*S3,.0015),new T.MeshStandardMaterial({color:0x9db4c4,roughness:.4}));cup.position.set(X(51),Y(194.5),FACE+.0015);g.add(cup);
+    const pipe=new T.Mesh(new T.CylinderGeometry(4.5*S3,4.5*S3,58*S3,16),M3.foot);pipe.position.set(X(50),Y(-9),FACE+.0045);g.add(pipe)}
   const col=()=>new T.MeshStandardMaterial({color:KNOBCOL[c.cfg.col]||KNOBCOL.green,roughness:.35,metalness:.1});
   if(ty==='btn'){const z=FACE+.008;
     const bez=new T.Mesh(new T.CylinderGeometry(31*S3,31*S3,.004,40),M3.foot);bez.rotation.x=Math.PI/2;bez.position.set(X(60),Y(70),z+.002);g.add(bez);
@@ -2498,7 +2522,8 @@ function upd3D(o,c){if(o.press){const on=!!c.st[o.press.key],P=o.press;if(P.z0!=
   if(o.lever){const A=(c.st.act?LEVER.act:LEVER.rest)*Math.PI/180;o.lever.piv.rotation.z=o.lever.mir?Math.PI-A:A}}
 function mats3(){const T=V3.T;if(!V3.mat3)V3.mat3={body:new T.MeshStandardMaterial({color:0xa9b0b8,roughness:.45,metalness:.45}),foot:new T.MeshStandardMaterial({color:0x2a2e33,roughness:.7}),
     nut:new T.MeshStandardMaterial({color:0xb9c0c7,roughness:.3,metalness:.8}),collet:new T.MeshStandardMaterial({color:0x2b62c6,roughness:.45,metalness:.2}),
-    hole:new T.MeshStandardMaterial({color:0x07080a,roughness:.9}),brass:new T.MeshStandardMaterial({color:0xb08d4a,roughness:.75,metalness:.5})};return V3.mat3}
+    hole:new T.MeshStandardMaterial({color:0x07080a,roughness:.9}),brass:new T.MeshStandardMaterial({color:0xb08d4a,roughness:.75,metalness:.5}),
+    glass:new T.MeshStandardMaterial({color:0xdfeaf2,roughness:.05,metalness:.1,transparent:true,opacity:.18,depthWrite:false})};return V3.mat3}
 function makeComp3D(c){const T=V3.T,[w,h]=dims(c),g=new T.Group(),W=(w+2*PAD3),H=(h+2*PAD3),X=x=>(x-w/2)*S3,Y=y=>(h/2-y)*S3;mats3();
   const {cv,tex}=canvasTex(Math.min(1024,Math.round(W*2)),Math.min(1024,Math.round(H*2)));
   // the drawing on top, with a little relief from its own light and dark
@@ -2534,12 +2559,18 @@ function makeCyl3D(c){const T=V3.T,[w,h]=dims(c),g=new T.Group(),S=c.cfg.stroke,
   // tie-rod nuts at the caps' corners
   for(const x of [24,40,S+94,S+110])for(const y of [20,50]){const n=new T.Mesh(new T.CylinderGeometry(2.6*S3,2.6*S3,.0016,6),V3.mat3.nut);n.rotation.x=Math.PI/2;n.position.set(X(x),Y(y),capTop+.0008);g.add(n)}
   const rod=cylX(0,1,4,mat(0xe9ecef,{roughness:.15,metalness:.9}));
+  // where the rod leaves the front cap: a bearing gland with a dark wiper ring
+  cylX(S+114,S+120,7.5,V3.mat3.nut,35,zc,24);cylX(S+120,S+121.5,5.2,mat(0x15171a,{roughness:.8,metalness:0}),35,zc,24);
   const cam=cam3D(mat);cam.position.set(0,Y(35),zc);g.add(cam);
   for(const x of [52,S+78]){const k=new T.Mesh(new T.CylinderGeometry(11*S3,11*S3,.006,24));k.rotation.x=Math.PI/2;k.position.set(X(x),Y(60),.015);skin(k,o);g.add(k)}
   fittings3D(c,g,X,Y,V3.mat3,capTop);
   // its label
-  const lc=canvasTex(256,64),gx=lc.cv.getContext('2d');gx.fillStyle='#fff';gx.fillRect(0,0,256,64);gx.fillStyle='#111';gx.font='bold 40px Arial';gx.textAlign='center';gx.fillText(c.label||'',128,46);lc.tex.needsUpdate=true;
-  const lab=new T.Mesh(new T.PlaneGeometry(.045,.0112),new T.MeshBasicMaterial({map:lc.tex}));lab.position.set(X(L/2),Y(6),.021);g.add(lab);
+  // its label, a white tag the size it has in 2D, standing on the bracket's edge
+  if(c.label){const tw=c.label.length*6.4+10,lc=canvasTex(Math.round(tw*8),104),gx=lc.cv.getContext('2d');gx.fillStyle='#fff';gx.fillRect(0,0,lc.cv.width,104);
+    gx.strokeStyle='#222';gx.lineWidth=6;gx.strokeRect(3,3,lc.cv.width-6,98);gx.fillStyle='#111';gx.font='bold 76px Arial';gx.textAlign='center';gx.fillText(c.label,lc.cv.width/2,80);lc.tex.needsUpdate=true;
+    const lab=new T.Mesh(roundedBox3D(tw*S3,13*S3,.0016,1.5*S3,.0003),[new T.MeshBasicMaterial({map:lc.tex}),new T.MeshStandardMaterial({color:0xdddddd})]);
+    const pos=lab.geometry.attributes.position,uv=new Float32Array(pos.count*2);for(let i=0;i<pos.count;i++){uv[2*i]=pos.getX(i)/(tw*S3)+.5;uv[2*i+1]=pos.getY(i)/(13*S3)+.5}lab.geometry.setAttribute('uv',new T.BufferAttribute(uv,2));
+    lab.position.set(X(50+tw/2),Y(5.5),.0125);g.add(lab)}
   // its face for pointing at (the lock knobs work): invisible, the 2D drawing's hit areas
   const face=new T.Mesh(new T.PlaneGeometry(W*S3,H*S3),new T.MeshBasicMaterial({visible:false}));face.position.z=zc+.02;face.userData.cid=c.id;g.add(face);
   Object.assign(o,{face,rod,cam,X});V3.plate.add(g);return o}
@@ -2551,7 +2582,7 @@ function cam3D(mat){const T=V3.T,G=new T.Group(),L=CAM.len,R=CAM.r,P=(r,x)=>new 
   const body=new T.Mesh(new T.LatheGeometry([P(0,0),P(R-6,0),P(R,10),P(R,L-14),P(R-6,L),P(0,L)],40),alu);body.rotation.z=-Math.PI/2;G.add(body);
   for(const x of [10,L-14]){const gr=new T.Mesh(new T.TorusGeometry(R*S3,.45*S3,6,40),dark);gr.rotation.y=Math.PI/2;gr.position.x=x*S3;G.add(gr)}
   const hex=(x0,x1,r)=>{const n=new T.Mesh(new T.CylinderGeometry(r*S3,r*S3,(x1-x0)*S3,6),steel);n.rotation.z=Math.PI/2;n.position.x=(x0+x1)/2*S3;G.add(n);return n};
-  hex(-6,0,8);hex(L,L+5,6.5);
+  hex(-6,0,8);
   for(const x of [L*.36,L*.64]){const sc=new T.Mesh(new T.CylinderGeometry(2.6*S3,2.6*S3,1.6*S3,12),dark);sc.position.set(x*S3,0,R*S3);sc.rotation.x=Math.PI/2;G.add(sc);
     const slot=new T.Mesh(new T.BoxGeometry(4.2*S3,.7*S3,.6*S3),mat(0x111317,{metalness:.2}));slot.position.set(x*S3,0,(R+.85)*S3);G.add(slot)}
   return G}
