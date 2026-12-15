@@ -8,7 +8,7 @@ import {
   closeDocument,
   closeOtherDocuments,
   duplicateDocument,
-  isDocumentEmpty,
+  isDocumentDiscardable,
   listDocuments,
   moveDocument,
   newDocument,
@@ -21,7 +21,7 @@ import { showContextMenu, type ContextMenuItem } from '../interaction/contextMen
 import { saveDocumentById } from './fileActions';
 
 /** Whether the documents are shown at all - with only one open, only if the setting asks. */
-function documentsShown(): boolean {
+export function documentsShown(): boolean {
   return getSettings().docsAlways || listDocuments().length > 1;
 }
 
@@ -33,13 +33,13 @@ function saveToFile(doc: ProjectDocument): void {
 /** Closes `doc` - straight away if there's nothing in it, otherwise after asking, since its
  * circuit is then gone from the browser. */
 export function askToCloseDocument(doc: ProjectDocument, x: number, y: number): void {
-  if (isDocumentEmpty(doc.id)) {
+  if (isDocumentDiscardable(doc.id)) {
     closeDocument(doc.id);
     return;
   }
   showContextMenu(x, y, [
     {
-      label: `Close “${doc.name}” - its circuit is removed from this browser`,
+      label: `Close “${doc.name}” - its circuit${doc.labEmpty === false ? ' and lab are' : ' is'} removed from this browser`,
       onClick: () => closeDocument(doc.id),
     },
     { label: 'Save it to a file first…', onClick: () => saveToFile(doc) },
@@ -75,10 +75,29 @@ function renameInPlace(doc: ProjectDocument, item: HTMLElement): void {
 }
 
 function documentMenu(doc: ProjectDocument, item: HTMLElement, x: number, y: number): void {
+  showDocumentMenu(doc, x, y, () => renameInPlace(doc, item));
+}
+
+/** A document's right-click menu at (x, y) - `rename` starts renaming it where it is shown (the
+ * Lab draws the tabs itself and renames there). */
+/** The "Open linked …" item of a tab's menu: its lab from the circuits, its circuit from the
+ * labs (set by ui/labView.ts). */
+let linkedTab: ((doc: ProjectDocument) => ContextMenuItem) | null = null;
+export function setLinkedTabItem(item: (doc: ProjectDocument) => ContextMenuItem): void {
+  linkedTab = item;
+}
+
+export function showDocumentMenu(
+  doc: ProjectDocument,
+  x: number,
+  y: number,
+  rename: () => void,
+): void {
   const docs = listDocuments();
   const i = docs.indexOf(doc);
   const items: ContextMenuItem[] = [
-    { label: 'Rename', onClick: () => renameInPlace(doc, item) },
+    ...(linkedTab ? [linkedTab(doc)] : []),
+    { label: 'Rename', onClick: rename },
     { label: 'Duplicate', onClick: () => duplicateDocument(doc.id) },
     { label: 'Save to a file…', onClick: () => saveToFile(doc) },
   ];
@@ -96,7 +115,12 @@ function documentMenu(doc: ProjectDocument, item: HTMLElement, x: number, y: num
 function documentItem(doc: ProjectDocument, className: string): HTMLElement {
   const item = document.createElement('div');
   const isActive = doc.id === activeDocumentId();
-  item.className = className + (isActive ? ' active' : '');
+  item.className =
+    className +
+    (isActive ? ' active' : '') +
+    (doc.mode === 'lab' ? ' docLab' : '') +
+    (doc.labEmpty === false ? ' docHasLab' : '') +
+    (doc.locked ? ' docLocked' : '');
   item.setAttribute('role', 'tab');
   item.setAttribute('aria-selected', String(isActive));
   item.title = `${doc.name} - double-click to rename, right-click for more`;
@@ -139,9 +163,9 @@ function documentItem(doc: ProjectDocument, className: string): HTMLElement {
 
 /** Fills the tab bar above the canvas - or hides it, when the documents are listed in the
  * inspector instead or there's only one and the setting says not to show it alone. */
-export function renderDocumentTabs(bar: HTMLElement): void {
+export function renderDocumentTabs(bar: HTMLElement, always = false): void {
   bar.replaceChildren();
-  bar.hidden = getSettings().docsPlace !== 'tabs' || !documentsShown();
+  bar.hidden = !always && (getSettings().docsPlace !== 'tabs' || !documentsShown());
   if (bar.hidden) return;
   for (const doc of listDocuments()) bar.appendChild(documentItem(doc, 'docTab'));
   const plus = document.createElement('button');

@@ -18,6 +18,7 @@ import {
   type HistoryState,
 } from '../history/historyStore';
 import { appState } from './AppState';
+import { isEditLocked, setEditLocked } from './modes';
 import { stopSimulation } from '../sim/stopSimulation';
 import { getSettings } from './settings';
 import { fileHandles } from './fileHandles';
@@ -42,11 +43,30 @@ export interface ProjectDocument {
   /** How it looked when last opened from or saved to a file (projectSignature) - for telling
    * whether closing the desktop app would lose anything. */
   savedSignature?: string;
+  /** Its lab (PneuGineer Lab, ui/labView.ts): every circuit has one - the same circuit built on
+   * a training plate - as the Lab last sent it (its own JSON); none until the Lab is opened. */
+  lab?: string;
+  /** Whether the lab's plate has anything on it beyond the service unit and the manifold. */
+  labEmpty?: boolean;
+  /** The lab as last saved to (or opened from) its .pglab file. */
+  labSaved?: string;
+  /** Which view the tab shows: its circuit (none) or its lab - each tab remembers its own. */
+  mode?: 'lab';
+  /** Its circuit can't be edited: a task's given schematic (the lab is built from it). */
+  locked?: boolean;
+  /** Before the labs were paired with circuits, a lab was a tab of its own: 'lab'. Such a tab is
+   * read back as a circuit tab (empty) with that lab. */
+  kind?: 'lab';
 }
 
 interface StoredDocuments {
   active: string;
-  list: Array<Pick<ProjectDocument, 'id' | 'name' | 'file' | 'view'>>;
+  list: Array<
+    Pick<
+      ProjectDocument,
+      'id' | 'name' | 'file' | 'view' | 'kind' | 'lab' | 'labEmpty' | 'labSaved' | 'mode' | 'locked'
+    >
+  >;
 }
 
 export interface DocumentsDeps {
@@ -66,6 +86,12 @@ let saveTimer: ReturnType<typeof setTimeout> | null = null;
 const listeners: Array<() => void> = [];
 
 function notify(): void {
+  // A task's given schematic is locked: editing follows the active tab.
+  const locked = !!active()?.locked;
+  if (locked !== isEditLocked()) {
+    setEditLocked(locked);
+    appState.setMode(appState.mode);
+  }
   for (const cb of listeners) cb();
 }
 
@@ -100,11 +126,17 @@ export function activeDocumentId(): string {
   return activeId;
 }
 
-/** Whether there's anything in it to lose. */
+/** Whether there's anything in it to lose - its circuit or its lab's plate. */
 export function isDocumentEmpty(id: string): boolean {
-  if (id === activeId) return appState.components.length === 0;
   const doc = docs.find((d) => d.id === id);
+  if (doc && doc.labEmpty === false) return false;
+  if (id === activeId) return appState.components.length === 0;
   return !doc || doc.file.comps.length === 0;
+}
+
+/** Whether closing it loses nothing. */
+export function isDocumentDiscardable(id: string): boolean {
+  return isDocumentEmpty(id);
 }
 
 /** Copies the canvas (and its history and view) into the active document's record. */
@@ -189,7 +221,15 @@ function store(): void {
   }
   const stored: StoredDocuments = {
     active: activeId,
-    list: docs.map(({ id, name, file, view }) => ({ id, name, file, ...(view ? { view } : {}) })),
+    list: docs.map(({ id, name, file, view, lab, labEmpty, labSaved, mode, locked }) => ({
+      id,
+      name,
+      file,
+      ...(view ? { view } : {}),
+      ...(lab ? { lab, labEmpty, labSaved } : {}),
+      ...(mode ? { mode } : {}),
+      ...(locked ? { locked } : {}),
+    })),
   };
   writeDocuments(stored, STORAGE_KEY).catch((err: unknown) => warnNotKept(err));
 }
@@ -257,7 +297,11 @@ export function initDocuments(
     stored = null;
   }
   if (stored && Array.isArray(stored.list) && stored.list.length > 0) {
-    docs = stored.list.map((s) => ({ ...s }));
+    docs = stored.list.map((s) => {
+      const d: ProjectDocument = { ...s };
+      delete d.kind; // a lab of its own: now an (empty) circuit with that lab
+      return d;
+    });
     activeId = docs.some((x) => x.id === stored.active) ? stored.active : docs[0]!.id;
     showDocument(active()!);
     notify();
@@ -279,6 +323,65 @@ export function switchDocument(id: string): void {
   showDocument(active()!);
   notify();
   store();
+}
+
+/** A document's circuit as it is now (the active one taken from the canvas). */
+export function documentFile(id: string): ProjectFileV1 | undefined {
+  if (id === activeId) captureActive();
+  return docs.find((d) => d.id === id)?.file;
+}
+
+/** The active document, or undefined before the documents are set up. */
+export function activeDocument(): ProjectDocument | undefined {
+  return active();
+}
+
+/** The Lab sent document `id`'s plate as it is now. */
+export function setLabState(id: string, data: string, empty: boolean): void {
+  const doc = docs.find((d) => d.id === id);
+  if (!doc || (doc.lab === data && doc.labEmpty === empty)) return;
+  doc.lab = data;
+  doc.labEmpty = empty;
+  storeDocumentsSoon();
+}
+
+/** Shows tab `id` as its circuit or as its lab. */
+export function setDocumentMode(id: string, mode: 'lab' | undefined): void {
+  const doc = docs.find((d) => d.id === id);
+  if (!doc || doc.mode === mode) return;
+  if (mode) doc.mode = mode;
+  else delete doc.mode;
+  notify();
+  storeDocumentsSoon();
+}
+
+/** Locks (or unlocks) tab `id`'s circuit: a task's given schematic. */
+export function setDocumentLocked(id: string, locked: boolean): void {
+  const doc = docs.find((d) => d.id === id);
+  if (!doc) return;
+  if (locked) doc.locked = true;
+  else delete doc.locked;
+  notify();
+  storeDocumentsSoon();
+}
+
+/** Document `id`'s lab has just been saved to (or opened from) its .pglab file as `data`. */
+export function markLabSaved(id: string, data: string): void {
+  const doc = docs.find((d) => d.id === id);
+  if (!doc) return;
+  doc.labSaved = data;
+  storeDocumentsSoon();
+}
+
+/** Gives document `id` a lab - one opened from a .pglab file, say. */
+export function setDocumentLab(id: string, data: string): void {
+  const doc = docs.find((d) => d.id === id);
+  if (!doc) return;
+  doc.lab = data;
+  doc.labEmpty = false;
+  doc.labSaved = data;
+  notify();
+  storeDocumentsSoon();
 }
 
 /** Opens a new document right after the active one - empty, or holding `file` - and switches
@@ -315,6 +418,11 @@ export function closeDocument(id: string): void {
     stopSimulation();
     only.name = 'Circuit 1';
     only.file = emptyFile(only.name);
+    delete only.lab;
+    delete only.labEmpty;
+    delete only.labSaved;
+    delete only.mode;
+    delete only.locked;
     only.view = undefined;
     only.history = undefined;
     fileHandles.delete(only.id);
@@ -357,13 +465,19 @@ export function duplicateDocument(id: string): void {
   const doc = docs.find((d) => d.id === id);
   if (!doc) return;
   if (id === activeId) captureActive();
-  const copy = JSON.parse(JSON.stringify(doc.file)) as ProjectFileV1;
   const name = `${doc.name} (copy)`;
+  const copy = JSON.parse(JSON.stringify(doc.file)) as ProjectFileV1;
   // A copy is a new project: created now, not saved yet.
   delete copy.lst;
   delete copy.LS;
   delete copy.lastSaved;
-  newDocument(name, { ...copy, name, ct: unixNow() });
+  const twin = newDocument(name, { ...copy, name, ct: unixNow() });
+  // Its lab comes along (not saved yet, like the circuit).
+  if (doc.lab) {
+    twin.lab = doc.lab;
+    twin.labEmpty = doc.labEmpty;
+    notify();
+  }
 }
 
 /** Every open document as it is now - the active one fresh from the canvas - for Save all. */
@@ -392,6 +506,8 @@ export function unsavedDocuments(): Array<{ id: string; name: string }> {
   captureActive();
   return docs
     .filter((d) => {
+      // A lab changed since it was saved needs saving too (beside its circuit).
+      if (d.labEmpty === false && d.lab !== d.labSaved) return true;
       const empty = d.file.comps.length === 0;
       if (d.savedSignature === undefined) return !empty;
       return projectSignature(d.file) !== d.savedSignature;

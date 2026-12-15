@@ -183,7 +183,7 @@ body.panelResizing * {
 }
 
 .iconBtn:hover:not(:disabled) {
-  background: #fff;
+  background: var(--surface);
   border-color: var(--line);
 }
 
@@ -247,21 +247,21 @@ body.panelResizing * {
 }
 
 .zoomReadout:hover {
-  background: #fff;
+  background: var(--surface);
   border-color: var(--line);
   color: var(--ink);
 }
 
 .sidebar {
   background: var(--panel);
-  border-right: 1px solid #ccc;
+  border-right: 1px solid var(--line);
   padding: 10px;
   overflow: auto;
 }
 
 .inspectorPanel {
   background: var(--panel);
-  border-left: 1px solid #ccc;
+  border-left: 1px solid var(--line);
   padding: 10px;
   overflow: auto;
   /* A column so #inspector can fill the leftover height, which is what lets the Tips section
@@ -304,7 +304,7 @@ body.panelResizing * {
   padding: 6px 9px;
   border: 1px solid var(--line);
   border-radius: 6px;
-  background: #fff;
+  background: var(--surface);
   font-size: 12px;
   color: var(--ink);
 }
@@ -410,7 +410,7 @@ body.panelResizing * {
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 8px 5px 6px;
@@ -422,7 +422,7 @@ body.panelResizing * {
 }
 
 .libTile:hover {
-  background: #fbfbff;
+  background: var(--surface);
   border-color: var(--port);
   transform: translateY(-1px);
 }
@@ -464,15 +464,15 @@ body.panelResizing * {
   width: 100%;
   margin: 6px 0;
   padding: 8px 10px;
-  border: 1px solid #bbb;
-  background: #fff;
+  border: 1px solid var(--line);
+  background: var(--surface);
   cursor: pointer;
   border-radius: 6px;
   text-align: left;
 }
 
 .btn:hover {
-  background: #f8f8ff;
+  background: var(--surface);
 }
 
 .btn:disabled {
@@ -481,7 +481,7 @@ body.panelResizing * {
 }
 
 .btn:disabled:hover {
-  background: #fff;
+  background: var(--surface);
 }
 
 /* Pushed to the bottom of the panel rather than just following the content above it, so Tips
@@ -646,7 +646,7 @@ a.inspectorTipsBtn {
   height: 10px;
   margin: -5px 0 0 -5px;
   box-sizing: border-box;
-  background: #fff;
+  background: var(--surface);
   border: 2px solid var(--accent);
   border-radius: 2px;
   z-index: 2;
@@ -721,7 +721,7 @@ svg.compSvg {
   user-select: text;
   pointer-events: auto;
   outline: 2px solid var(--port);
-  background: #fff;
+  background: var(--surface);
 }
 
 .port {
@@ -1003,8 +1003,8 @@ rect.wireHandle.wireStubHandle {
 .ctxmenu {
   position: fixed;
   z-index: 1000;
-  background: #fff;
-  border: 1px solid #ccc;
+  background: var(--surface);
+  border: 1px solid var(--line);
   border-radius: 6px;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
   padding: 4px;
@@ -1062,7 +1062,7 @@ rect.wireHandle.wireStubHandle {
 .inspectorRow input,
 .inspectorRow select {
   padding: 4px 6px;
-  border: 1px solid #bbb;
+  border: 1px solid var(--line);
   border-radius: 4px;
   font: inherit;
 }
@@ -1080,7 +1080,7 @@ rect.wireHandle.wireStubHandle {
 
 .inspectorRowStacked textarea {
   padding: 4px 6px;
-  border: 1px solid #bbb;
+  border: 1px solid var(--line);
   border-radius: 4px;
   font: inherit;
   resize: vertical;
@@ -1113,7 +1113,7 @@ rect.wireHandle.wireStubHandle {
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   font-size: 11.5px;
   padding: 5px 6px;
-  border: 1px solid #bbb;
+  border: 1px solid var(--line);
   border-radius: 4px;
   resize: vertical;
   background: var(--panel-2);
@@ -1143,7 +1143,7 @@ rect.wireHandle.wireStubHandle {
   width: 100%;
   box-sizing: border-box;
   padding: 4px 6px;
-  border: 1px solid #bbb;
+  border: 1px solid var(--line);
   border-radius: 4px;
   font: inherit;
   font-size: 13px;
@@ -1199,7 +1199,7 @@ rect.wireHandle.wireStubHandle {
 
 .inspectorSensorNumbers input {
   padding: 4px 6px;
-  border: 1px solid #bbb;
+  border: 1px solid var(--line);
   border-radius: 4px;
   font-size: 12px;
 }
@@ -1300,7 +1300,7 @@ rect.wireHandle.wireStubHandle {
   height: 14px;
   margin-top: 3px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--surface);
   border: 2px solid var(--port);
   cursor: grab;
 }
@@ -1310,7 +1310,7 @@ rect.wireHandle.wireStubHandle {
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--surface);
   border: 2px solid var(--port);
   cursor: grab;
 }
@@ -1333,8 +1333,8 @@ rect.wireHandle.wireStubHandle {
 }
 
 .restoreBanner button {
-  border: 1px solid #ccc;
-  background: #fff;
+  border: 1px solid var(--line);
+  background: var(--surface);
   border-radius: 6px;
   padding: 4px 10px;
   cursor: pointer;
@@ -1368,7 +1368,7 @@ body:not(.tipsOn) .tipText {
 }
 
 .exportDialog {
-  background: #fff;
+  background: var(--surface);
   border-radius: 10px;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.25);
   width: 480px;
@@ -1414,14 +1414,14 @@ body:not(.tipsOn) .tipText {
   flex: 1;
   padding: 7px 8px;
   border: 1px solid var(--line);
-  background: #fff;
+  background: var(--surface);
   border-radius: 6px;
   font-size: 12.5px;
   cursor: pointer;
 }
 
 .exportRegionBtn:hover:not(:disabled) {
-  background: #f8f8ff;
+  background: var(--surface);
 }
 
 .exportRegionBtn.selected {
@@ -1483,7 +1483,7 @@ body:not(.tipsOn) .tipText {
   padding: 0 6px;
   border: 1px solid var(--line);
   border-radius: 6px;
-  background: #fff;
+  background: var(--surface);
 }
 
 .tipsDialog {
@@ -1616,7 +1616,7 @@ body:not(.tipsOn) .tipText {
   border-radius: 8px;
   overflow: auto;
   margin-bottom: 10px;
-  background-color: #fff;
+  background-color: var(--surface);
   background-image: radial-gradient(#d6d6d6 1px, transparent 1px);
   background-size: 10px 10px;
 }
@@ -1839,7 +1839,7 @@ body:not(.tipsOn) .tipText {
   flex-direction: column;
   min-width: 320px;
   min-height: 200px;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 10px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
@@ -1877,7 +1877,7 @@ body:not(.tipsOn) .tipText {
   padding: 2px 8px;
   border: 1px solid var(--line);
   border-radius: 6px;
-  background: #fff;
+  background: var(--surface);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -1987,7 +1987,7 @@ body:not(.tipsOn) .tipText {
 .plcMonitorBody {
   flex: 1;
   min-height: 0;
-  background-color: #fff;
+  background-color: var(--surface);
   background-image: radial-gradient(#e5e5e5 1px, transparent 1px);
   background-size: 10px 10px;
 }
@@ -2215,7 +2215,7 @@ body.libraryDragging * {
 }
 
 .docRow.active {
-  background: #fff;
+  background: var(--surface);
   font-weight: 600;
 }
 
@@ -2283,7 +2283,7 @@ body.libraryDragging * {
   display: block;
   width: 100%;
   height: auto;
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--line-soft);
   border-radius: 6px;
 }
@@ -2299,7 +2299,7 @@ body.libraryDragging * {
   flex: 0 1 46%;
   min-width: 0;
   padding: 4px 6px;
-  border: 1px solid #bbb;
+  border: 1px solid var(--line);
   border-radius: 4px;
   font: inherit;
   font-size: 12.5px;
@@ -2372,7 +2372,7 @@ body.libraryDragging * {
   width: min(880px, 100%);
   max-height: calc(100vh - 48px);
   overflow: hidden;
-  background: #fff;
+  background: var(--surface);
   border-radius: 14px;
   box-shadow: 0 24px 60px rgba(17, 24, 39, 0.28);
 }
@@ -2409,7 +2409,7 @@ body.libraryDragging * {
   margin-bottom: 14px;
   padding: 6px;
   border-radius: 14px;
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.25);
 }
 
@@ -2951,7 +2951,7 @@ body.libraryDragging * {
 .exportThumbPaper {
   position: relative;
   flex: 0 0 auto;
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
 }
 
@@ -3275,4 +3275,162 @@ body.present .topbar [aria-label='Zoom to selection'] {
 .presentOpenFull:hover {
   opacity: 1;
   text-decoration: underline;
+}
+
+/* PneuGineer Lab (prototype, ui/labView.ts): fills the window over PneuGineer, its tabs on top. */
+.labOverlay {
+  position: fixed;
+  inset: 0;
+  /* Over the canvas and its panels; under menus, toasts and dialogs (the tabs' menu, terms). */
+  z-index: 950;
+  display: flex;
+  flex-direction: column;
+  background: #1b1d21;
+}
+.labOverlay .labTabbar {
+  flex: none;
+}
+.labOverlay .labFrame {
+  flex: 1;
+  min-height: 0;
+}
+/* A tab showing its lab: a small flask before its name; one that has a lab: a dot after it;
+   a task's locked schematic: a padlock. */
+.docLab .docName::before {
+  content: '⚗ ';
+  opacity: 0.7;
+}
+.docHasLab .docName::after {
+  content: ' •';
+  color: #2f8f5b;
+}
+.docLocked .docName::after {
+  content: ' 🔒';
+  font-size: 0.85em;
+}
+.docHasLab.docLocked .docName::after {
+  content: ' • 🔒';
+}
+.labOverlay[hidden] {
+  display: none;
+}
+.labFrame {
+  width: 100%;
+  border: 0;
+  display: block;
+}
+
+/* Dark theme (Settings → Appearance; app/settings.ts): the toolbar, panels, tabs, menus and
+   dialogs go dark - the same colours as PneuGineer Lab's dark theme. The drawing stays on its
+   light paper, as it prints. */
+body.themeDark {
+  --bg: #1b1f25;
+  --panel: #252a32;
+  --panel-2: #20252c;
+  --ink: #e7eaef;
+  --muted: #9aa3af;
+  --faint: #6b7480;
+  --line: #3a414c;
+  --line-soft: #313843;
+  --surface: #2a3038;
+  --frame: #8fa0c4;
+  --shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.35);
+  color-scheme: dark;
+}
+body.themeDark .workspace {
+  --bg: #f7f7f9;
+  --panel: #ececf1;
+  --panel-2: #e2e2ea;
+  --ink: #111;
+  --muted: #666;
+  --faint: #96969e;
+  --line: #ccc;
+  --line-soft: #dcdce2;
+  --surface: #fff;
+  --frame: #5b6b8c;
+  background: var(--bg);
+  color: var(--ink);
+  color-scheme: light;
+}
+body.themeDark .brandNameAccent {
+  color: #5f8be8;
+}
+body.themeDark .ctxmenu button:hover,
+body.themeDark .exportRegionBtn.selected {
+  background: rgba(95, 139, 232, 0.2);
+}
+body.themeDark input,
+body.themeDark select,
+body.themeDark textarea {
+  background: #1c2026;
+  color: var(--ink);
+  border-color: var(--line);
+}
+body.themeDark .workspace input,
+body.themeDark .workspace select,
+body.themeDark .workspace textarea {
+  background: #fff;
+  color: #111;
+}
+/* A toast with a button (ui/toast.ts showActionToast): it can be clicked. */
+.toast.toastAction {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  pointer-events: auto;
+}
+.toast.toastAction button {
+  font: inherit;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 6px;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+/* A tab's task over its schematic (ui/labView.ts). */
+.taskBanner {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  max-width: min(640px, 80%);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  padding: 8px 12px;
+  border: 1px solid #9cc28f;
+  border-radius: 8px;
+  background: #ecf6e8;
+  color: #23331f;
+  font-size: 13px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+}
+.taskBanner[hidden] {
+  display: none;
+}
+.taskBanner b,
+.taskBanner span,
+.taskBanner small {
+  grid-column: 1;
+}
+.taskBanner span {
+  white-space: pre-wrap;
+}
+.taskBanner small {
+  color: #4b6143;
+}
+.taskBanner button {
+  grid-column: 2;
+  grid-row: 1 / 4;
+  align-self: center;
+  font: inherit;
+  font-weight: 600;
+  padding: 4px 12px;
+  border-radius: 6px;
+  border: 1px solid #3cb371;
+  background: #fff;
+  cursor: pointer;
 }

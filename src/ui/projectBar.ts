@@ -13,6 +13,7 @@ import { appState } from '../app/AppState';
 import { canEdit } from '../app/modes';
 import {
   activeDocumentId,
+  activeDocument,
   activeNameChanged,
   isDocumentEmpty,
   listDocuments,
@@ -25,6 +26,8 @@ import { createSaveButton } from './saveButton';
 import { canWriteBack, fileHandles } from '../app/fileHandles';
 import { attachDropdown, menuArrowButton } from './dropdownMenu';
 import { showContextMenu, type ContextMenuItem } from '../interaction/contextMenu';
+import { initLabView, setLabView } from './labView';
+import { Modes } from '../app/modes';
 
 /** A narrow ▾ button beside a toolbar button, opening a menu of related actions under it. */
 function menuArrow(label: string, items: () => ContextMenuItem[]): HTMLButtonElement {
@@ -232,7 +235,44 @@ export function renderProjectBar(
     ];
   });
 
-  container.append(newBtn, openControl, saveButton, splitButton(exportBtn, exportMenu));
+  // PneuGineer Lab (prototype): every tab's circuit built from real parts on a training plate.
+  // Lab switches the window to the tabs' labs (ui/labView.ts); the Lab's own button comes back.
+  initLabView({
+    fillCircuit: (file, name) => {
+      loadProject(file, ctx, viewport);
+      projectName = name;
+      activeNameChanged();
+      appState.markDirty();
+      showToast('The schematic drawn from the plate is now this tab’s circuit');
+    },
+    save: () => void files.save(),
+    viewChanged: (on) => labBtn.classList.toggle('active', on),
+  });
+  const labBtn = iconButton(
+    'lab',
+    'Lab - show this tab as its lab: the circuit built from real parts on a training plate (PneuGineer Lab, prototype). Saved beside the circuit as a .pglab',
+    () => {
+      if (!canEdit(appState.mode)) appState.setMode(Modes.STOP);
+      // A tab without a lab yet: start one, or open the lab file kept beside its circuit
+      // (the browser can't look in the circuit's folder by itself; the desktop app already did).
+      const doc = activeDocument();
+      if (doc?.lab) {
+        setLabView(true);
+        return;
+      }
+      const r = labBtn.getBoundingClientRect();
+      showContextMenu(r.left, r.bottom + 4, [
+        { label: 'New lab - an empty plate', onClick: () => setLabView(true) },
+        {
+          label: 'Open lab file… (.pglab, or a task .pglabtsk)',
+          onClick: () => void files.openLabForTab(),
+        },
+      ]);
+    },
+    'Lab',
+  );
+
+  container.append(newBtn, openControl, saveButton, splitButton(exportBtn, exportMenu), labBtn);
 
   return {
     showStartScreen: () =>

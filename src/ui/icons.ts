@@ -44,7 +44,8 @@ export type IconName =
   | 'alignMiddle'
   | 'alignBottom'
   | 'distributeH'
-  | 'distributeV';
+  | 'distributeV'
+  | 'lab';
 
 type Shape = [tag: string, attrs: Record<string, string | number>];
 
@@ -242,6 +243,12 @@ const ICONS: Record<IconName, Shape[]> = {
     ['path', { d: 'M3 22h18' }],
     ['rect', { x: 7, y: 6, width: 10, height: 4, rx: 1 }],
     ['rect', { x: 7, y: 14, width: 10, height: 4, rx: 1 }],
+  ],
+  // A flask: the Lab, where the circuit is built from real parts on a training plate.
+  lab: [
+    ['path', { d: 'M9 3h6' }],
+    ['path', { d: 'M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3' }],
+    ['path', { d: 'M7 15h10' }],
   ],
 };
 

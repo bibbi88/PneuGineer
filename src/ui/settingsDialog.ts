@@ -105,6 +105,20 @@ export function openSettingsDialog(): void {
   styleRow.append(styleLabel, style);
   dialog.appendChild(styleRow);
 
+  // Light or dark - PneuGineer Lab follows the same theme.
+  const themeRow = document.createElement('label');
+  themeRow.className = 'inspectorRow';
+  const themeLabel = document.createElement('span');
+  themeLabel.textContent = 'Theme';
+  const theme = document.createElement('select');
+  theme.append(new Option('Light', 'light'), new Option('Dark', 'dark'));
+  theme.value = settings.theme;
+  theme.addEventListener('change', () =>
+    updateSettings({ theme: theme.value as Settings['theme'] }),
+  );
+  themeRow.append(themeLabel, theme);
+  dialog.appendChild(themeRow);
+
   const simHeading = document.createElement('div');
   simHeading.className = 'inspectorSectionHeading';
   simHeading.textContent = 'Simulation';

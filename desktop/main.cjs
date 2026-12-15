@@ -10,11 +10,21 @@ const { pathToFileURL } = require('node:url');
 
 const FILTERS = [
   { name: 'PneuGineer project', extensions: ['pgcl'] },
+  { name: 'PneuGineer Lab plate or task', extensions: ['pglab', 'pglabtsk'] },
   { name: 'All files', extensions: ['*'] },
 ];
 
 /** Only project files are read or written for the page. */
-const PROJECT_FILE = /\.(pgcl|json)$/i;
+const PROJECT_FILE = /\.(pgcl|json|pglab|pglabtsk)$/i;
+/** A circuit's lab (PneuGineer Lab) is saved beside it under the same name: beam.pgcl -> beam.pglab. */
+const LAB_FILE = /\.pglab$/i;
+/** Whether the page may write `full`: a file the user chose - or the lab beside one. */
+function mayWrite(full) {
+  if (allowedPaths.has(full)) return true;
+  if (!LAB_FILE.test(full)) return false;
+  const base = full.replace(LAB_FILE, '');
+  return allowedPaths.has(base + '.pgcl') || allowedPaths.has(base + '.json');
+}
 /** Files the page may write to: ones the user opened or chose (a dialog, a double-click, the
  * command line, a recent file). Anything else it asks to overwrite is refused. */
 const allowedPaths = new Set();
@@ -72,7 +82,7 @@ ipcMain.handle('open-path', async (_event, file) => {
 
 ipcMain.handle('save-file', async (_event, file, text) => {
   const full = path.resolve(String(file));
-  if (!allowedPaths.has(full) || !PROJECT_FILE.test(full) || typeof text !== 'string') return false;
+  if (!mayWrite(full) || !PROJECT_FILE.test(full) || typeof text !== 'string') return false;
   try {
     await fs.writeFile(file, text, 'utf8');
     lastDir = path.dirname(file);

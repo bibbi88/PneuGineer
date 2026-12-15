@@ -119,6 +119,12 @@ export function renderTopbar(
   };
   onSettingsChange(applyToolbarStyle);
   applyToolbarStyle();
+  // The theme: light or dark, for the whole window (and the Lab, which follows it).
+  const applyTheme = (): void => {
+    document.body.classList.toggle('themeDark', getSettings().theme === 'dark');
+  };
+  onSettingsChange(applyTheme);
+  applyTheme();
   section('Settings').append(
     tipsBtn,
     iconButton('settings', 'Settings', () => openSettingsDialog(), 'Options'),

@@ -23,6 +23,8 @@ export interface Settings {
   simulationModel: 'flow' | 'logic';
   /** Components drawn as ISO symbols, or as cutaways of the real parts (app/componentView.ts). */
   componentView: 'symbol' | 'cutaway';
+  /** Light or dark: PneuGineer and PneuGineer Lab follow the same one. */
+  theme: 'light' | 'dark';
 }
 
 const STORAGE_KEY = 'pneugineer.settings';
@@ -36,6 +38,7 @@ const DEFAULTS: Settings = {
   toolbarStyle: 'text',
   simulationModel: 'flow',
   componentView: 'symbol',
+  theme: 'light',
 };
 
 let settings: Settings = load();
@@ -55,6 +58,7 @@ function load(): Settings {
       toolbarStyle: saved.toolbarStyle === 'icons' ? 'icons' : DEFAULTS.toolbarStyle,
       simulationModel: saved.simulationModel === 'logic' ? 'logic' : DEFAULTS.simulationModel,
       componentView: saved.componentView === 'cutaway' ? 'cutaway' : DEFAULTS.componentView,
+      theme: saved.theme === 'dark' ? 'dark' : DEFAULTS.theme,
     };
   } catch {
     return { ...DEFAULTS };
