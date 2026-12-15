@@ -2210,7 +2210,7 @@ function thumbTex(type,over,mesh){const svg=thumb(type,over),m=/viewBox="([-\d.]
   const full=svg.replace('<svg ',`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" `).replace(/>/,`><defs>${defsText()}</defs>`);
   svgImage(full,W,H,img=>{cv.getContext('2d').drawImage(img,0,0,W,H);tex.needsUpdate=true});
   mesh.material=new V3.T.MeshStandardMaterial({map:tex,transparent:true,alphaTest:.35,roughness:.6});return vh/vw}
-function symbolTex(t,mir,mesh){const svg=labSymbol(t,mir);if(!svg)return false;const m=/viewBox="([-\d.]+) ([-\d.]+) ([\d.]+) ([\d.]+)"/.exec(svg);if(!m)return false;
+function symbolTex(t,mir,mesh){const svg=(labSymbol(t,mir)||'').replace(/<circle[^>]*class="sp"[^>]*?(\/>|>\s*<\/circle>)/g,''); /* no port dots on the board's cards */if(!svg)return false;const m=/viewBox="([-\d.]+) ([-\d.]+) ([\d.]+) ([\d.]+)"/.exec(svg);if(!m)return false;
   const W=768,H=Math.round(W*(+m[4])/(+m[3]));const {cv,tex}=canvasTex(W,H);const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,W,H);tex.needsUpdate=true;
   // drawn a few times a pixel or two apart: the thin schematic lines come out bolder and easier to read at a distance
   svgImage(svg.replace('<svg ',`<svg width="${W}" height="${H}" `),W,H,img=>{for(const [dx,dy] of [[0,0],[1.2,0],[0,1.2],[1.2,1.2]])g.drawImage(img,dx,dy,W,H);tex.needsUpdate=true});
