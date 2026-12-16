@@ -222,7 +222,7 @@ html.light .sw.on{outline-color:#111}
   <h4>How to</h4>
   <ul class="help">
     <li>Drag components from the drawer onto the plate.</li>
-    <li>Drag from one <b>fitting</b> to another to lay a tube. Grab a tube end to move it or pull it off – dropped in free space it stays loose.</li>
+    <li>Drag from one <b>fitting</b> to another to lay a tube. Grab a tube end to move it or pull it off – dropped in free space it stays loose. A tube with both ends loose moves as one piece.</li>
     <li>Grab a tube in the middle and drag to steer where it runs; the mouse wheel over it twists it; double-click resets.</li>
     <li>Deleting a component leaves its tubes lying loose so they can be plugged into a new one.</li>
     <li>Open the air on the service unit (or press Start) to run the simulation – closing it stops it.</li>
@@ -698,7 +698,7 @@ function ports(c){return DEFS[c.type].ports(c)}
 function toWorldOf(c,lx,ly){const [w,h]=dims(c);const a=(c.rot+(c.tilt||0))*Math.PI/180,co=Math.cos(a),si=Math.sin(a);const dx=lx-w/2,dy=ly-h/2;return {x:c.x+w/2+dx*co-dy*si,y:c.y+h/2+dx*si+dy*co}}
 function rotVec(c,v){const a=(c.rot+(c.tilt||0))*Math.PI/180;return [v[0]*Math.cos(a)-v[1]*Math.sin(a),v[0]*Math.sin(a)+v[1]*Math.cos(a)]}
 function portWorld(c,p){
-  if(p.t==='top')return {...toWorldOf(c,p.x,p.y),dir:null,up:p.d?rotVec(c,DIRS[p.d]):null}; // up: the way a tube leaves it
+  if(p.t==='top')return {...toWorldOf(c,p.x,p.y),dir:null};
   const [dx,dy]=DIRS[p.d];const L=p.t==='sil'?14:FIT;return {...toWorldOf(c,p.x+dx*L,p.y+dy*L),dir:rotVec(c,[dx,dy])}}
 function findPort(cid,k){const c=byId(cid);if(!c)return null;const p=ports(c).find(q=>q.k===k);return p?{c,p}:null}
 function endWorld(e){if(isPort(e)){const f=findPort(e.c,e.k);return f?portWorld(f.c,f.p):null}return {x:e.x,y:e.y,dir:null,free:true}}
@@ -918,7 +918,7 @@ function bentTube(E,ka,kb,ox,oy){const {da,db,SA,SB}=E,pts=E.head.slice();
 // where one nearly turns back on itself. The tube follows a B-spline through points spaced well
 // apart along that shape instead: it keeps the course, rounds off anything tighter than a tube can
 // bend, and leaves each fitting straight along its stub.
-function tubeCurve(A,B,len,pull){if(A.up&&!A.dir)A={...A,dir:A.up};if(B.up&&!B.dir)B={...B,dir:B.up};return smoothTube(tubeCurve0(A,B,len,pull),A,B)}
+function tubeCurve(A,B,len,pull){return smoothTube(tubeCurve0(A,B,len,pull),A,B)}
 // a small loop - the tube crossing itself just after a bend - is cut out; the spline then rounds the corner
 function cutLoops(P){const L=plen(P);let Q=P.slice(),guard=0;
   const X=(a,b,c,d)=>{const r=[b.x-a.x,b.y-a.y],s=[d.x-c.x,d.y-c.y],den=r[0]*s[1]-r[1]*s[0];if(Math.abs(den)<1e-9)return null;
@@ -1117,7 +1117,7 @@ svg.addEventListener('pointerdown',e=>{
     if(d.ctl){const r=d.ctl(c,n,true);if(r==='cfg')refreshInspector()}
     drag={mode:'ctl',c,n};select({c:cid});svg.setPointerCapture(e.pointerId);return}
   const tubeEl=t.closest('[data-tube]');
-  if(tubeEl){const t=M.tubes.find(q=>q.id===+tubeEl.dataset.tube);select({t:t.id});drag={mode:'bend',t,snap:snapshot(),sx:e.clientX,sy:e.clientY,moved:false};svg.setPointerCapture(e.pointerId);return}
+  if(tubeEl){const t=M.tubes.find(q=>q.id===+tubeEl.dataset.tube);select({t:t.id});drag={mode:'bend',t,snap:snapshot(),sx:e.clientX,sy:e.clientY,moved:false,lw:toWorld(e)};svg.setPointerCapture(e.pointerId);return}
   if(cid!=null){const c=byId(cid);select({c:cid});
     if(c.locked){drag={mode:'locked',c};toast('Locked to the plate – click the blue mounting knob to release it');return}
     drag={mode:'move',c,ox:w.x-c.x,oy:w.y-c.y,snap:snapshot(),moved:false};svg.setPointerCapture(e.pointerId);$('retZone').classList.add('show');return}
@@ -1134,6 +1134,7 @@ svg.addEventListener('pointermove',e=>{
     if(h&&drag.len&&isPort(drag.from)){const o=endWorld(drag.from),pw=portWorld(h.c,h.p);if(o&&Math.hypot(pw.x-o.x,pw.y-o.y)>drag.len-2){drag.tooFar=h;h=null}}
     drag.hover=h}
   else if(drag.mode==='bend'){if(!drag.moved&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)<5)return;drag.moved=true;const t=drag.t,a=endWorld(t.a),b=endWorld(t.b);if(!a||!b)return;
+    if(looseTube(t)){shiftTube(t,w.x-drag.lw.x,w.y-drag.lw.y);drag.lw=w;drag.pack=true;return}
     const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;let pl=t.len?[w.x-mx,w.y-my]:[(w.x-mx)*1.33,(w.y-my)*1.33];if(Math.hypot(...pl)<1)pl=[0,1];
     const c=clampPull(t,pl);t.pull=[c[0]+(pl[0]-c[0])*.35,c[1]+(pl[1]-c[1])*.35]} // past the limit it only gives a little
   else if(drag.mode==='rod'){const c=drag.c,T0=toWorldOf(c,c.cfg.stroke+ROD0,35),u=rotVec(c,[1,0]);const along=(w.x-T0.x)*u[0]+(w.y-T0.y)*u[1];
@@ -1155,7 +1156,7 @@ svg.addEventListener('pointerup',e=>{
   $('retZone').classList.remove('show','hot');
   if(drag.mode==='move'&&drag.ret){const c=drag.c;Object.assign(c,JSON.parse(drag.snap).comps.find(q=>q.id===c.id)||{});undoS.push(drag.snap);redoS=[];updBtns();removeComp(c);select(null);dirty=true;drag=null;return}
   else if(drag.mode==='rod'){if(drag.moved){undoS.push(drag.snap);redoS=[];updBtns();dirty=true}}
-  else if(drag.mode==='move'||drag.mode==='bend'){if(drag.mode==='bend'&&drag.moved)springBack(drag.t);if(drag.mode==='move'&&drag.moved&&drag.c.type==='roll'){glideToCam(drag.c);toast(rollMsg(drag.c),4500)}if(drag.moved){undoS.push(drag.snap);redoS=[];updBtns();dirty=true;if(drag.mode==='bend')refreshInspector()}}
+  else if(drag.mode==='move'||drag.mode==='bend'){if(drag.mode==='bend'&&drag.moved&&!drag.pack)springBack(drag.t);if(drag.mode==='move'&&drag.moved&&drag.c.type==='roll'){glideToCam(drag.c);toast(rollMsg(drag.c),4500)}if(drag.moved){undoS.push(drag.snap);redoS=[];updBtns();dirty=true;if(drag.mode==='bend')refreshInspector()}}
   drag=null;
 });
 // fixed-length tubes on component c: a loose far end is pulled along, a plugged one stops the move
@@ -1288,6 +1289,9 @@ function rotSel(a){if(!sel||sel.c==null)return;const c=byId(sel.c);if(c.locked){
 function select(s){sel=s;refreshInspector()}
 
 // ------------------------------------------------------------------ inspector
+// a tube with neither end plugged in is carried as one piece
+const looseTube=t=>!isPort(t.a)&&!isPort(t.b);
+function shiftTube(t,dx,dy){for(const e of [t.a,t.b]){e.x=clamp(e.x+dx,0,PLATE.w);e.y=clamp(e.y+dy,0,PLATE.h)}}
 function endText(e){if(!isPort(e))return 'loose end';const f=findPort(e.c,e.k);return f?`${f.c.label||DEFS[f.c.type].name}${f.p.lab?' port '+f.p.lab:''}`:'?'}
 function refreshInspector(){
   const el=$('insp');
@@ -2534,7 +2538,7 @@ function vrGrab(ctl,i,grip){if(V3.grab[i])return;const ray=ctrlRay(ctl);let h=vr
   const want=takeMode(grip);
   if(want==='tubes'){const wb=platePt(ray),near=onPlate3(wb)&&!(h&&(h.kind==='ui'||h.kind==='lib'||h.kind==='coil'));
     // right on a tube away from its ends: take it there to steer and twist it, as in 2D
-    if(near&&!vrTubeEndAt(wb,26)){const tm=vrTubeAt(wb,16);if(tm){V3.grab[i]={kind:'bend',t:tm,snap:snapshot(),moved:false,tw:0,wasSel:!!(sel&&sel.t===tm.id)};select({t:tm.id});buzz(i,.4);
+    if(near&&!vrTubeEndAt(wb,26)){const tm=vrTubeAt(wb,16);if(tm){if(looseTube(tm))vrToast('Loose tube – it moves as one piece');V3.grab[i]={kind:'bend',t:tm,snap:snapshot(),moved:false,tw:0,wasSel:!!(sel&&sel.t===tm.id)};select({t:tm.id});buzz(i,.4);
       if(!V3.toldBend){V3.toldBend=true;vrToast('Steer the tube with the ray – push the thumbstick left/right to twist it')}return}}
     const ge=gripEnd(ray,h);if(ge)h=ge;
     else if(h&&(h.kind==='comp'||h.kind==='ctl'||h.kind==='lib')){const w=platePt(ray),pt=h.kind!=='lib'&&onPlate3(w)&&vrPortAt(w,null,VRPORTR);
@@ -2586,6 +2590,9 @@ function vrHold(i){const g=V3.grab[i];if(!g)return;const ray=ctrlRay(V3.ctrls[i]
   if(g.kind==='lib'){const G=g.ghost;G.m.visible=true;g.on=on;
     if(on){g.w=w;const x=Math.round(w.x-G.W/2),y=Math.round((w.y-G.H/2)/SLOT)*SLOT;G.m.position.copy(pl3(x+G.W/2,y+G.H/2,.002));return}
     G.m.position.copy(V3.plate.worldToLocal(carryPt(g,ray,w)));return}
+  if(g.kind==='bend'&&looseTube(g.t)){const rh=V3.rack&&ray.intersectObject(V3.rack,true)[0],ret=!!rh&&(!on||rh.distance<w.dist);
+    if(ret&&!g.ret){vrToast('Let go to put the tube back in the rack');buzz(i,.3)}g.ret=ret;if(!on||ret)return;
+    if(!g.lw){g.lw=w;return}if(!g.moved&&Math.hypot(w.x-g.lw.x,w.y-g.lw.y)<4)return;g.moved=true;shiftTube(g.t,w.x-g.lw.x,w.y-g.lw.y);g.lw={x:w.x,y:w.y};dirty=true;return}
   if(g.kind==='bend'){const t=g.t,a=endWorld(t.a),b=endWorld(t.b);if(!on||!a||!b)return;const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
     let pl=t.len?[w.x-mx,w.y-my]:[(w.x-mx)*1.33,(w.y-my)*1.33];if(Math.hypot(...pl)<1)pl=[0,1];
     if(!g.moved){if(!g.w0){g.w0=w;return}if(Math.hypot(w.x-g.w0.x,w.y-g.w0.y)<8)return}g.moved=true;
@@ -2611,6 +2618,8 @@ function vrTubePreview(g){const T=V3.T;if(g.prev){V3.plate.remove(g.prev);g.prev
 const VRSNAP=115;
 function rollNote(r){if(r)vrToast(rollMsg(r))}
 function vrDrop(i){const g=V3.grab[i];if(!g)return;delete V3.grab[i];
+  if(g.kind==='bend'&&g.ret){M.tubes=M.tubes.filter(q=>q!==g.t);select(null);undoS.push(g.snap);redoS=[];updBtns();dirty=true;vrToast('Tube put back in the rack');buzz(i,.4);return}
+  if(g.kind==='bend'&&g.moved&&looseTube(g.t)){undoS.push(g.snap);redoS=[];updBtns();dirty=true;buzz(i,.3);return}
   if(g.kind==='bend'){if(g.moved||g.tw){springBack(g.t);undoS.push(g.snap);redoS=[];updBtns();dirty=true}else if(g.wasSel)select(null);return}
   if(g.kind==='comp'){const c=g.c;VRHELD.delete(c);if(g.relock&&!g.ret)c.locked=true;
     if(g.ghost){dropGhost(g.ghost);g.ghost=null}{const real=V3.comps.get(c.id);if(real)real.g.visible=true}
@@ -2636,7 +2645,7 @@ function vrDrop(i){const g=V3.grab[i];if(!g)return;delete V3.grab[i];
     else{undoS.pop()}
     if(g.tooFar)vrToast('The tube does not reach that far');updBtns();dirty=true}}
 V3.gs=[false,false];
-const LAB_BUILD='v10'; // shown in the headset, to tell which version a cached browser runs
+const LAB_BUILD='v11'; // shown in the headset, to tell which version a cached browser runs
 function vrErr(e){console.error(e);vrToast('Error: '+(e&&e.message||e))}
 function gripOn(i){if(V3.gs[i])return;V3.gs[i]=true;V3.gN=(V3.gN||0)+1;try{vrGrab(V3.ctrls[i],i,true)}catch(e){vrErr(e)}}
 function gripOff(i){if(!V3.gs[i])return;V3.gs[i]=false;if(V3.tg[i])return;try{vrDrop(i)}catch(e){vrErr(e)}}
@@ -2751,11 +2760,16 @@ function sync3D(now){const T=V3.T;const live=new Set();
     const endDz=e=>{if(!isPort(e))return 0;const f=findPort(e.c,e.k);if(!f)return 0;if(f.p.t==='top')return (DEFS[f.c.type].cyl?CYLTOP3:topZ3(f.c,f.p))+16*S3-FACE-.004;return DEFS[f.c.type].cyl?0:fitZ(f.c,f.p)-FACE-.004},
       da=endDz(t.a),db=endDz(t.b),
       ea=Math.hypot(P[0].x-(endWorld(t.a)||P[0]).x,P[0].y-(endWorld(t.a)||P[0]).y)<6,[d0,d1]=ea?[da,db]:[db,da];
-    const pts=P.map((p,i)=>{const u=i/(n-1);return pl3(p.x,p.y,FACE+.004+Math.min(.035,L*.06)*Math.sin(Math.PI*u)+d0*Math.max(0,1-u/.12)+d1*Math.max(0,1-(1-u)/.12))});
-    // out of a fitting on top of a part (cylinder, manifold) the tube first rises straight up, then bends over
+    // out of a fitting on top of a part (cylinder, manifold) the tube comes straight out of the plate
+    // towards you, then bends over and down to the plate: a lift that fades over the first ~10 cm
+    const cum=[0];for(let k=1;k<n;k++)cum.push(cum[k-1]+Math.hypot(P[k].x-P[k-1].x,P[k].y-P[k-1].y));const Lp=cum[n-1]||1,OUT=.035,RUN=Math.min(170,Lp*.4);
+    const lift=(dz,d)=>dz<.004?0:dz+OUT*Math.pow(Math.max(0,1-d/RUN),2)*(1-Math.exp(-d/12));
+    const pts=P.map((p,i)=>{const u=i/(n-1),ea=d0>=.004?lift(d0,cum[i]):d0*Math.max(0,1-u/.12),eb=d1>=.004?lift(d1,Lp-cum[i]):d1*Math.max(0,1-(1-u)/.12);
+      return pl3(p.x,p.y,FACE+.004+Math.min(.035,L*.06)*Math.sin(Math.PI*u)+Math.max(ea,eb,0)+Math.min(ea,0)+Math.min(eb,0))});
     for(const [atEnd,dz] of [[true,d1],[false,d0]]){if(dz<.004)continue;const k0=atEnd?n-1:0,p=P[k0];let k=k0;
-      while(k>0&&k<n-1&&Math.hypot(P[k].x-p.x,P[k].y-p.y)<40)k+=atEnd?-1:1;const up=pl3(p.x,p.y,FACE+.004+dz+.02);
-      if(atEnd)pts.splice(k+1,n-1-k-1,up);else pts.splice(1,k-1,up)}
+      while(k>0&&k<n-1&&(atEnd?Lp-cum[k]:cum[k])<22)k+=atEnd?-1:1;
+      const col=[.35,.7].map(f=>pl3(p.x,p.y,FACE+.004+dz+OUT*f)); // straight out of the fitting
+      if(atEnd)pts.splice(k+1,n-1-k-1,...col.reverse());else pts.splice(1,k-1,...col)}
     const crv=new T.CatmullRomCurve3(pts),seg=Math.min(160,n*3),geo=new T.TubeGeometry(crv,seg,.0028,7,false);
     const m=new T.Mesh(geo,new T.MeshStandardMaterial({color:(TUBECOL[col]||TUBECOL.blue)[1],roughness:.45}));
     if(showPr){const st=new T.Mesh(new T.TubeGeometry(crv,seg,.0013,5,false),new T.MeshBasicMaterial({color:0xff4d3d,transparent:true}));st.position.z=.0019;st.visible=false;m.add(st);m.userData.stripe=st}V3.plate.add(m);V3.tubes.set(t.id,{m,P:cc.p,col,whip});tint3D(m,showPr?tp:0);
