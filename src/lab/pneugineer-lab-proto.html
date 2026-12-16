@@ -362,10 +362,10 @@ function portsSvg(c){
        +`<circle cx="${FIT}" cy="0" r="11" fill="transparent" data-port="${p.k}" style="cursor:crosshair"/></g>`;
     }
     if(p.lab){const [dx,dy]=DIRS[p.d];
-      if(NOFIT){const col=p.lc||'#fff',halo=/^#(fff|ffffff)$/i.test(col)?'#000':'#fff',lo=p.lo<0?14:Math.max(p.lo||9,9)+3, // the 3D view: big enough to read in a headset; labels drawn outside sit inside instead, as the fittings stick out over them
+      {const col=p.lc||'#fff',halo=/^#(fff|ffffff)$/i.test(col)?'#000':'#fff',lo=p.lo<0?14:Math.max(p.lo||9,9)+3, // the 3D view: big enough to read in a headset; labels drawn outside sit inside instead, as the fittings stick out over them
           sx=p.lo<0&&!dx&&p.lab.length>2?-8:0; // a long one ('Y 10') beside a port at the bottom edge leans left, clear of what is next to it
-        s+=`<text x="${p.x-dx*lo+sx}" y="${p.y-dy*lo+5.6}" font-size="16" font-weight="800" fill="${col}" stroke="${halo}" stroke-width="2.6" paint-order="stroke" stroke-linejoin="round" text-anchor="middle" font-family="system-ui,Segoe UI,Arial">${esc(p.lab)}</text>`}
-      else s+=D.txt(p.x-dx*(p.lo||9),p.y-dy*(p.lo||9)+3.2,p.lab,9,p.lc||'#fff')}
+        s+=`<text x="${p.x-dx*lo+sx}" y="${p.y-dy*lo+(NOFIT?5.6:4.9)}" font-size="${NOFIT?16:14}" font-weight="800" fill="${col}" stroke="${halo}" stroke-width="2.6" paint-order="stroke" stroke-linejoin="round" text-anchor="middle" font-family="system-ui,Segoe UI,Arial">${esc(p.lab)}</text>`}
+    }
   }
   return s;
 }
@@ -462,7 +462,7 @@ v32p:{lockAt:[9,123],name:'3/2 valve, air pilot',cat:'Valves',pre:'V',dims:()=>[
   links:c=>valve32Links(c.st.s,c.cfg.no),inspect:[NOopt],
   update(c,x){c.st.s=x.P('12')>TH?1:0},
   draw(c){return D.base(160,132)+D.screws(160,132)+D.alu(20,46,28,38)+D.alu(124,48,22,34)+D.spring(126,56,18,18)
-    +D.body(45,30,80,70)+D.spool(57,54,56,18,c.st.s)+D.txt(NOFIT?60:85,49,c.cfg.no?'3/2 NO':'3/2 NC',8.5,'#c9ced5','middle',700)}},
+    +D.body(45,30,80,70)+D.spool(57,54,56,18,c.st.s)+D.txt(60,49,c.cfg.no?'3/2 NO':'3/2 NC',8.5,'#c9ced5','middle',700)}},
 btn:{lockAt:[10,132],name:'3/2 valve, push button',cat:'Signal inputs',pre:'S',dims:()=>[120,142],cfg:{no:false,col:'green'},init:()=>({pr:false}),...tagAt(8,10),
   ports:()=>[P_('2',60,28,'u'),P_('1',46,112,'d'),P_('3',78,112,'d','sil')],
   links:c=>valve32Links(c.st.pr,c.cfg.no),
@@ -492,7 +492,7 @@ roll:{lockAt:[66,141],name:'3/2 valve, roller lever',cat:'Signal inputs',pre:'S'
     return D.base(ROLL_W,124,0,26)+D.screw(X(ROLL_W-9),35)
     +`<path d="M${px-8} 46 V${py+4} a8 8 0 0 1 16 0 V46 Z" fill="#1a1c1f" stroke="#000"/>`
     +D.alu(10,44,56,60,4,'gAluD')+`<rect x="12" y="46" width="52" height="5" rx="2" fill="#fff" opacity=".25"/>`
-    +D.txt(38,82,c.cfg.no?'NO':'NC',8,'#3d434b')+(NOFIT?'':D.txt(38,94,'10 bar',6.5,'#5d646d','middle',400))
+    +D.txt(38,82,c.cfg.no?'NO':'NC',8,'#3d434b')
     +`<g data-ctl="roll" style="cursor:pointer"><line x1="${px}" y1="${py}" x2="${rx}" y2="${ry}" stroke="#141518" stroke-width="10" stroke-linecap="round"/>`
     +`<line x1="${px}" y1="${py-2}" x2="${rx}" y2="${ry-2}" stroke="#4a4f57" stroke-width="2.2" stroke-linecap="round"/>`
     +`<circle cx="${px}" cy="${py}" r="4.5" fill="url(#gCollar)" stroke="#123d80"/><circle cx="${px}" cy="${py}" r="1.5" fill="#111"/>`
@@ -527,7 +527,7 @@ td:{lockAt:[169,125],name:'Time delay valve',cat:'Flow & logic',pre:'V',dims:()=
     +`<circle cx="112" cy="50" r="4" fill="${c.st.s&&!HIDEPOS()?'#43e07a':'#1f3a29'}" stroke="#000"/>`
     +`<rect x="128" y="58" width="12" height="12" fill="url(#gAluD)"/><circle cx="152" cy="64" r="20" fill="url(#gAluD)" stroke="#6b727b"/>`
     +`<circle cx="152" cy="64" r="13" fill="#111"/><path d="M152 64 L152 51 A13 13 0 ${pr>.5?1:0} 1 ${152+Math.sin(pr*2*Math.PI)*13} ${64-Math.cos(pr*2*Math.PI)*13} Z" fill="#f08a24" opacity="${pr>.01?.9:0}"/>`
-    +D.txt(NOFIT?118:110,92,c.cfg.open+' %',8,'#c9ced5')},
+    +D.txt(118,92,c.cfg.open+' %',8,'#c9ced5')},
   ctl(c,n,down){if(n==='knob'&&down){const v=[100,50,20,10,5];const i=v.findIndex(q=>q<c.cfg.open);c.cfg.open=i<0?100:v[i];return 'cfg'}},
   wheel(c,n,dy){c.cfg.open=clamp(Math.round(c.cfg.open-Math.sign(dy)*2),2,100);return true}},
 seq:{lockAt:[169,125],name:'Pressure sequence valve',cat:'Flow & logic',pre:'V',dims:()=>[178,134],cfg:{p:4},init:()=>({s:0}),...tagAt(8,128),
@@ -552,7 +552,7 @@ v53:{lockAt:[9,141],name:'5/3 valve, closed centre, air pilot',cat:'Valves',pre:
       :`<rect x="${x0}" y="64" width="${w}" height="22" rx="3" fill="#0d0f12" stroke="#000"/><rect x="${x0+2+off*cw}" y="66" width="${cw-4}" height="18" rx="2" fill="url(#gCam)"/>`
        +[1,2].map(i=>`<line x1="${x0+i*cw}" y1="66" x2="${x0+i*cw}" y2="84" stroke="#3a3f46"/>`).join('');
     return D.base(230,150)+D.screws(230,150)+D.alu(20,52,28,46)+D.alu(182,52,28,46)+D.spring(28,104,18,10)+D.spring(186,104,18,10)
-    +D.body(45,36,140,78)+spool+D.txt(115,58,NOFIT?'5/3':'5/3 · closed centre',8.5,'#c9ced5','middle',700)
+    +D.body(45,36,140,78)+spool+D.txt(115,58,'5/3',8.5,'#c9ced5','middle',700)
     +`<circle data-ctl="m14" style="cursor:pointer" cx="34" cy="60" r="${c.st.m14?5:6}" fill="url(#gYellow)" stroke="#5a4500"/>`
     +`<circle data-ctl="m12" style="cursor:pointer" cx="196" cy="60" r="${c.st.m12?5:6}" fill="url(#gYellow)" stroke="#5a4500"/>`},
   ctl(c,n,down){if(n==='m14')c.st.m14=down;if(n==='m12')c.st.m12=down;if(!running){const a=c.st.m14,b=c.st.m12;c.st.s=a&&!b?'L':b&&!a?'R':'C'}}},
