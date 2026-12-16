@@ -697,7 +697,7 @@ function ports(c){return DEFS[c.type].ports(c)}
 function toWorldOf(c,lx,ly){const [w,h]=dims(c);const a=(c.rot+(c.tilt||0))*Math.PI/180,co=Math.cos(a),si=Math.sin(a);const dx=lx-w/2,dy=ly-h/2;return {x:c.x+w/2+dx*co-dy*si,y:c.y+h/2+dx*si+dy*co}}
 function rotVec(c,v){const a=(c.rot+(c.tilt||0))*Math.PI/180;return [v[0]*Math.cos(a)-v[1]*Math.sin(a),v[0]*Math.sin(a)+v[1]*Math.cos(a)]}
 function portWorld(c,p){
-  if(p.t==='top')return {...toWorldOf(c,p.x,p.y),dir:null};
+  if(p.t==='top')return {...toWorldOf(c,p.x,p.y),dir:null,up:p.d?rotVec(c,DIRS[p.d]):null}; // up: the way a tube leaves it
   const [dx,dy]=DIRS[p.d];const L=p.t==='sil'?14:FIT;return {...toWorldOf(c,p.x+dx*L,p.y+dy*L),dir:rotVec(c,[dx,dy])}}
 function findPort(cid,k){const c=byId(cid);if(!c)return null;const p=ports(c).find(q=>q.k===k);return p?{c,p}:null}
 function endWorld(e){if(isPort(e)){const f=findPort(e.c,e.k);return f?portWorld(f.c,f.p):null}return {x:e.x,y:e.y,dir:null,free:true}}
@@ -913,7 +913,7 @@ function bentTube(E,ka,kb,ox,oy){const {da,db,SA,SB}=E,pts=E.head.slice();
 // where one nearly turns back on itself. The tube follows a B-spline through points spaced well
 // apart along that shape instead: it keeps the course, rounds off anything tighter than a tube can
 // bend, and leaves each fitting straight along its stub.
-function tubeCurve(A,B,len,pull){return smoothTube(tubeCurve0(A,B,len,pull),A,B)}
+function tubeCurve(A,B,len,pull){if(A.up&&!A.dir)A={...A,dir:A.up};if(B.up&&!B.dir)B={...B,dir:B.up};return smoothTube(tubeCurve0(A,B,len,pull),A,B)}
 // a small loop - the tube crossing itself just after a bend - is cut out; the spline then rounds the corner
 function cutLoops(P){const L=plen(P);let Q=P.slice(),guard=0;
   const X=(a,b,c,d)=>{const r=[b.x-a.x,b.y-a.y],s=[d.x-c.x,d.y-c.y],den=r[0]*s[1]-r[1]*s[0];if(Math.abs(den)<1e-9)return null;
@@ -925,9 +925,12 @@ function cutLoops(P){const L=plen(P);let Q=P.slice(),guard=0;
   return Q}
 function smoothTube(P,A,B){P=cutLoops(P);const L=plen(P);if(L<3*STUB)return P;
   const sp=clamp(L/14,22,48),at=d=>{let acc=0;for(let i=1;i<P.length;i++){const l=Math.hypot(P[i].x-P[i-1].x,P[i].y-P[i-1].y);if(acc+l>=d){const f=(d-acc)/(l||1);return {x:P[i-1].x+(P[i].x-P[i-1].x)*f,y:P[i-1].y+(P[i].y-P[i-1].y)*f}}acc+=l}return P[P.length-1]};
-  const s0=A.dir?STUB:0,s1=B.dir?STUB:0,C=[A];if(A.dir)C.push(at(STUB));
+  // along each fitting's stub a row of points in line: a B-spline is straight there, so the tube
+  // leaves the fitting straight out (up out of a cylinder or manifold) before it bends away
+  const s0=A.dir?STUB:0,s1=B.dir?STUB:0,C=[A],stub=(P0,d,f)=>({x:P0.x+d[0]*STUB*f,y:P0.y+d[1]*STUB*f});
+  if(A.dir)for(const f of [.34,.67,1])C.push(stub(A,A.dir,f));
   const m=Math.max(1,Math.round((L-s0-s1)/sp));for(let k=1;k<m;k++)C.push(at(s0+(L-s0-s1)*k/m));
-  if(B.dir)C.push(at(L-STUB));C.push(B);
+  if(B.dir)for(const f of [1,.67,.34])C.push(stub(B,B.dir,f));C.push(B);
   const Q=[C[0],C[0],...C,C[C.length-1],C[C.length-1]],out=[{x:A.x,y:A.y}];
   for(let i=0;i+3<Q.length;i++){const [p0,p1,p2,p3]=[Q[i],Q[i+1],Q[i+2],Q[i+3]];
     for(let j=1;j<=8;j++){const t=j/8,t2=t*t,t3=t2*t,b0=(1-t)**3/6,b1=(3*t3-6*t2+4)/6,b2=(-3*t3+3*t2+3*t+1)/6,b3=t3/6;
@@ -2620,7 +2623,7 @@ function vrDrop(i){const g=V3.grab[i];if(!g)return;delete V3.grab[i];
     else{undoS.pop()}
     if(g.tooFar)vrToast('The tube does not reach that far');updBtns();dirty=true}}
 V3.gs=[false,false];
-const LAB_BUILD='v8'; // shown in the headset, to tell which version a cached browser runs
+const LAB_BUILD='v9'; // shown in the headset, to tell which version a cached browser runs
 function vrErr(e){console.error(e);vrToast('Error: '+(e&&e.message||e))}
 function gripOn(i){if(V3.gs[i])return;V3.gs[i]=true;V3.gN=(V3.gN||0)+1;try{vrGrab(V3.ctrls[i],i,true)}catch(e){vrErr(e)}}
 function gripOff(i){if(!V3.gs[i])return;V3.gs[i]=false;if(V3.tg[i])return;try{vrDrop(i)}catch(e){vrErr(e)}}
