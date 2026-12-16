@@ -190,6 +190,7 @@ html.light .sw.on{outline-color:#111}
     <button class="ib" id="bZoomIn" data-ico="zoomIn" data-cap="Zoom in" title="Zoom in"></button>
     <button class="ib" id="bFit" data-ico="fit" data-cap="Fit" title="Fit the view to the circuit"></button>
     <button class="ib on" id="bShowP" data-ico="gauge" data-cap="Pressure" title="Show pressure in tubes and ports"></button>
+    <button class="ib on" id="bTrace" data-ico="trace" data-cap="Trace" title="Click a tube to highlight it from end to end"></button>
     <button class="ib" id="bSound" data-ico="soundOff" data-cap="Sound" title="Exhaust sound"></button>
     <button class="ib" id="bSettings" data-ico="gear" data-cap="Settings" title="Settings – theme (inside PneuGineer: its Settings)"></button>
   </div>
@@ -860,6 +861,10 @@ function tubeFromText(t){const e=isPort(t.a)?t.a:isPort(t.b)?t.b:null;if(!e)retu
 // ------------------------------------------------------------------ rendering
 const cache=new Map();
 let sel=null,showP=true,dirty=true;
+// Trace: a tube clicked in the middle is highlighted from end to end (2D, 3D and the headset)
+let traceOn=(()=>{try{return localStorage.getItem('pgl.trace')!=='0'}catch{return true}})();
+const traced=()=>traceOn&&sel&&sel.t!=null?sel.t:null;
+function setTrace(on){traceOn=on;try{localStorage.setItem('pgl.trace',on?'1':'0')}catch{}const b=$('bTrace');if(b)b.classList.toggle('on',on);dirty=true;if(V3.ctrlG)buildCtrlSigns3D()}
 let view={x:-60,y:-80,k:.8};
 // never zoom or pan so far that the plate leaves the screen
 function minZoom(){const r=svg.getBoundingClientRect();return Math.max(.08,Math.min(r.width/(PLATE.w+600),r.height/(PLATE.h+600)))}
@@ -1027,7 +1032,11 @@ function render(){
     let path=pathOf(P),loose=null;
     const oneLoose=pa.free!==pb.free;
     if(running&&oneLoose&&tp>.3&&(SF.get(tkey(t))||0)>0){const w=wigglePath(P,!!pb.free,4+tp*2.6,now);path=w.d;loose=w}
-    const tc=tubeColor(t);ts+=tubeSvg(path,tc,sel&&sel.t===t.id,t.id);
+    const tc=tubeColor(t);
+    if(traced()===t.id){const ea=endWorld(t.a),eb=endWorld(t.b),op=(.45+.25*Math.sin(now*5)).toFixed(2);
+      ts+=`<path d="${path}" fill="none" stroke="#facc15" stroke-width="20" stroke-opacity="${op}" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>`;
+      for(const e of [ea,eb])if(e)ts+=`<circle cx="${e.x}" cy="${e.y}" r="15" fill="none" stroke="#eab308" stroke-width="4" pointer-events="none"/>`}
+    ts+=tubeSvg(path,tc,sel&&sel.t===t.id,t.id);
     if(showP&&running&&tp>.15)ts+=`<path d="${path}" fill="none" stroke="#ff4d3d" stroke-width="2.4" stroke-opacity="${clamp(tp/6,0.25,1).toFixed(2)}" stroke-linecap="round" pointer-events="none"/>`;
     for(const [pw,e,end] of [[pa,t.a,'a'],[pb,t.b,'b']]){
       const p=loose&&pw.free?loose.end:pw;
@@ -1406,6 +1415,7 @@ $('bRot').onclick=()=>rotSel(90);
 const zoomBy=f=>{const r=svg.getBoundingClientRect(),cx=view.x+r.width/2/view.k,cy=view.y+r.height/2/view.k;view.k=clamp(view.k*f,minZoom(),3);view.x=cx-r.width/2/view.k;view.y=cy-r.height/2/view.k};
 $('bZoomIn').onclick=()=>zoomBy(1.25);$('bZoomOut').onclick=()=>zoomBy(1/1.25);
 $('bShowP').onclick=e=>{showP=!showP;e.currentTarget.classList.toggle('on',showP)};
+$('bTrace').classList.toggle('on',traceOn);$('bTrace').onclick=()=>{setTrace(!traceOn);toast(traceOn?'Trace on – click a tube to highlight it from end to end':'Trace off')};
 $('bFit').onclick=fitView;
 $('bUndo').onclick=undo;$('bRedo').onclick=redo;
 function basePlate(){const sup=newComp('supply',40,100,{label:'0Z1'}),dist=newComp('dist',240,150,{label:'0Z2'});
@@ -2147,6 +2157,7 @@ const ICO={
   zoomIn:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/><path d="M11 8v6"/><path d="M8 11h6"/>',
   zoomOut:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/><path d="M8 11h6"/>',
   fit:'<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
+  trace:'<path d="M3 17c4 0 4-10 9-10s5 10 9 10" stroke-width="4.5" opacity=".3"/><path d="M3 17c4 0 4-10 9-10s5 10 9 10"/><circle cx="3" cy="17" r="1.6" fill="currentColor"/><circle cx="21" cy="17" r="1.6" fill="currentColor"/>',
   gauge:'<path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="M12 13.5 16 9"/><circle cx="12" cy="13.5" r="1.4" fill="currentColor"/><path d="M7 20h10"/>',
   soundOn:'<path d="M11 5 6 9H3v6h3l5 4Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>',
   task:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v2h6V3"/><path d="m9 12 2 2 4-4"/><path d="M9 17h6"/>',
@@ -2301,7 +2312,8 @@ function tapeLabel(text,w,h){const T=V3.T,{cv,tex}=canvasTex(1024,Math.round(102
   tex.needsUpdate=true;const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map:tex,roughness:.85}));m.position.z=.0005;return m}
 // the signs above the library and the drawers: what a ray or a click on them does
 function uiHit(ray){const h=ray.intersectObjects([...(V3.lvlHits||[]),...(V3.benchHits||[])].filter(m=>m.visible),false)[0];return h?h.object.userData:null}
-function uiAct(u){if(u.ctrl){if(u.ctrl!==V3.ctrlMode)setCtrlMode(u.ctrl);return}if(u.bmode){toggleBuildMode();return}
+function uiAct(u){if(u.trace){setTrace(!traceOn);vrToast(traceOn?'Trace on – click a tube in the middle to highlight it':'Trace off');return}
+  if(u.ctrl){if(u.ctrl!==V3.ctrlMode)setCtrlMode(u.ctrl);return}if(u.bmode){toggleBuildMode();return}
   if(u.lvl){if(u.lvl!==M.level){setLevel(u.lvl);$('selLevel').value=M.level;dirty=true}return}
   if(u.help){showHelp3D(!V3.help);return}
   if(u.exit){const s=V3.R.xr.getSession&&V3.R.xr.getSession();if(s)s.end().catch(()=>{});return}
@@ -2319,7 +2331,7 @@ const helpLines=()=>['VR help',
   '   (Medium and Hard: only in its own place)',
   'Tube rack: take a coil and carry its end to a fitting',
   '   remove a tube: take one of its ends, carry it to the rack and let go',
-  '   steer a tube: take it in the middle – thumbstick left/right twists it',
+  '   tube in the middle: steer it, thumbstick twists – a click highlights it',
   'Blue knob on a part: fasten it to the plate or release it',
   'Left stick: walk   ·   Right stick: turn (left/right), plate height (up/down)',
   'Signs: Level, Help, Exit (library)  ·  Controls A / C (above the plate)',
@@ -2468,7 +2480,7 @@ function vrTubeEndAt(w,r){let best=null,bd=r||24;
 // what the ray points at, nearest first: something to operate (n), to take hold of, or nothing
 function vrTarget(ray){const cand=[];
   const h1=ray.intersectObjects([...(V3.libHits||[]),...(V3.lvlHits||[]).filter(m=>m.visible),...(V3.benchHits||[]),...(V3.rackHits||[])],false)[0];
-  if(h1){const u=h1.object.userData;cand.push({kind:u.lvl||u.help||u.exit||u.ctrl||u.bmode||u.drawer!=null?'ui':u.lib?'lib':'coil',o:u,dist:h1.distance})}
+  if(h1){const u=h1.object.userData;cand.push({kind:u.lvl||u.help||u.exit||u.ctrl||u.bmode||u.trace||u.drawer!=null?'ui':u.lib?'lib':'coil',o:u,dist:h1.distance})}
   const w=platePt(ray);
   // a tube end or a free fitting only when the ray lands right on it, so pointing at a part's body takes the part
   if(onPlate3(w)){const te=vrTubeEndAt(w,22);
@@ -2512,7 +2524,8 @@ function buildCtrlSigns3D(){const T=V3.T;if(!V3.plate)return;if(V3.ctrlG){V3.pla
   add(label3D('Controls',.11,.04,{bg:'#2a2e33',fg:'#fff'}),-.27);
   add(label3D('A: grip = parts',.17,.04,{bg:A?'#16a34a':'#e5e7eb',fg:A?'#fff':'#1b1e22'}),-.12,{ctrl:'A',on:A});
   add(label3D('C: mode switch',.17,.04,{bg:!A?'#16a34a':'#e5e7eb',fg:!A?'#fff':'#1b1e22'}),.065,{ctrl:'C',on:!A});
-  if(!A){const tb=V3.buildMode==='tubes';add(label3D(tb?'Mode: TUBES':'Mode: PARTS',.17,.04,{bg:tb?'#0891b2':'#d97706',fg:'#fff'}),.26,{bmode:true})}}
+  if(!A){const tb=V3.buildMode==='tubes';add(label3D(tb?'Mode: TUBES':'Mode: PARTS',.17,.04,{bg:tb?'#0891b2':'#d97706',fg:'#fff'}),.26,{bmode:true})}
+  add(label3D(traceOn?'Trace: ON':'Trace: OFF',.13,.04,{bg:traceOn?'#ca8a04':'#e5e7eb',fg:traceOn?'#fff':'#1b1e22'}),A?.255:.44,{trace:true})}
 const VRPORTR=18; // how near the ray a fitting takes a tube being pushed in
 const GRIPR=60; // the grip takes a tube end this near the ray (plate units) before a part
 function gripEnd(ray,h){if(h&&(h.kind==='ui'||h.kind==='lib'||h.kind==='coil'||h.kind==='end'))return null;const w=platePt(ray);if(!onPlate3(w))return null;const te=vrTubeEndAt(w,GRIPR);return te&&{kind:'end',...te,w,dist:w.dist}}
@@ -2521,7 +2534,7 @@ function vrGrab(ctl,i,grip){if(V3.grab[i])return;const ray=ctrlRay(ctl);let h=vr
   const want=takeMode(grip);
   if(want==='tubes'){const wb=platePt(ray),near=onPlate3(wb)&&!(h&&(h.kind==='ui'||h.kind==='lib'||h.kind==='coil'));
     // right on a tube away from its ends: take it there to steer and twist it, as in 2D
-    if(near&&!vrTubeEndAt(wb,26)){const tm=vrTubeAt(wb,16);if(tm){V3.grab[i]={kind:'bend',t:tm,snap:snapshot(),moved:false,tw:0};select({t:tm.id});buzz(i,.4);
+    if(near&&!vrTubeEndAt(wb,26)){const tm=vrTubeAt(wb,16);if(tm){V3.grab[i]={kind:'bend',t:tm,snap:snapshot(),moved:false,tw:0,wasSel:!!(sel&&sel.t===tm.id)};select({t:tm.id});buzz(i,.4);
       if(!V3.toldBend){V3.toldBend=true;vrToast('Steer the tube with the ray – push the thumbstick left/right to twist it')}return}}
     const ge=gripEnd(ray,h);if(ge)h=ge;
     else if(h&&(h.kind==='comp'||h.kind==='ctl'||h.kind==='lib')){const w=platePt(ray),pt=h.kind!=='lib'&&onPlate3(w)&&vrPortAt(w,null,VRPORTR);
@@ -2598,7 +2611,7 @@ function vrTubePreview(g){const T=V3.T;if(g.prev){V3.plate.remove(g.prev);g.prev
 const VRSNAP=115;
 function rollNote(r){if(r)vrToast(rollMsg(r))}
 function vrDrop(i){const g=V3.grab[i];if(!g)return;delete V3.grab[i];
-  if(g.kind==='bend'){if(g.moved||g.tw){springBack(g.t);undoS.push(g.snap);redoS=[];updBtns();dirty=true}return}
+  if(g.kind==='bend'){if(g.moved||g.tw){springBack(g.t);undoS.push(g.snap);redoS=[];updBtns();dirty=true}else if(g.wasSel)select(null);return}
   if(g.kind==='comp'){const c=g.c;VRHELD.delete(c);if(g.relock&&!g.ret)c.locked=true;
     if(g.ghost){dropGhost(g.ghost);g.ghost=null}{const real=V3.comps.get(c.id);if(real)real.g.visible=true}
     if(g.wrong&&!g.ret){vrToast('The cleaner: “Your mum doesn’t work here – clean up after yourself!” Put it back in its own place.');buzz(i,.8);
@@ -2623,7 +2636,7 @@ function vrDrop(i){const g=V3.grab[i];if(!g)return;delete V3.grab[i];
     else{undoS.pop()}
     if(g.tooFar)vrToast('The tube does not reach that far');updBtns();dirty=true}}
 V3.gs=[false,false];
-const LAB_BUILD='v9'; // shown in the headset, to tell which version a cached browser runs
+const LAB_BUILD='v10'; // shown in the headset, to tell which version a cached browser runs
 function vrErr(e){console.error(e);vrToast('Error: '+(e&&e.message||e))}
 function gripOn(i){if(V3.gs[i])return;V3.gs[i]=true;V3.gN=(V3.gN||0)+1;try{vrGrab(V3.ctrls[i],i,true)}catch(e){vrErr(e)}}
 function gripOff(i){if(!V3.gs[i])return;V3.gs[i]=false;if(V3.tg[i])return;try{vrDrop(i)}catch(e){vrErr(e)}}
@@ -2706,6 +2719,10 @@ function animPuff3D(g,leak,t){const U=g.userData;
   U.rings.forEach((m,i)=>{const ph=(t*3.4+i/7)%1,r=8*S3+ph*L,w=Math.min(r*.3,.022)*(.45+.55*Math.abs(Math.sin(i*1.7)));m.visible=true;m.material.color.setHex(0x1583e8);m.position.set(r,0,0);m.scale.setScalar(Math.max(w,.002));m.material.opacity=1-ph});
   U.streaks.forEach((m,i)=>{const ph=(t*5+i/6)%1,a=(i-2.5)*.12,r0=(6+ph*L/S3*.8)*S3;m.visible=true;m.position.set(r0,r0*a,(i%2?1:-1)*r0*a*.6);m.scale.set(30*S3,.012,.012);m.material.opacity=(1-ph)*.95});
   const pr=(8+4*Math.sin(t*12))*S3;U.warn.visible=true;U.warn.scale.setScalar(pr);U.warn.rotation.set(0,0,0);U.warn.material.opacity=.85}
+function trace3D(t){const T=V3.T,id=traced(),o=id!=null&&V3.tubes.get(id),key=o?o.m.uuid:'';
+  if(V3.trKey!==key){V3.trKey=key;if(V3.tr){V3.plate.remove(V3.tr);V3.tr.geometry.dispose();V3.tr.material.dispose();V3.tr=null}
+    if(o){const pa=o.m.geometry.parameters;V3.tr=new T.Mesh(new T.TubeGeometry(pa.path,pa.tubularSegments,.0062,8,false),new T.MeshBasicMaterial({color:0xfacc15,transparent:true,opacity:.5,depthWrite:false}));V3.plate.add(V3.tr)}}
+  if(V3.tr)V3.tr.material.opacity=.4+.2*Math.sin(t*5)}
 function fx3D(t){const want=new Map();
   if(running){for(const c of M.comps)for(const p of ports(c)){const k=pkey(c.id,p.k);if(!hissKeys.has(k))continue;const w=portWorld(c,p),dir=w.dir||rotVec(c,[0,-1]),o=p.t==='sil'?8:0;
       const z=DEFS[c.type].cyl?FACE+.01:p.t==='top'?topZ3(c,p)+.01:fitZ(c,p);want.set(k,{x:w.x+dir[0]*o,y:w.y+dir[1]*o,z,dir,leak:leakKeys.get(k)})}
@@ -2744,7 +2761,7 @@ function sync3D(now){const T=V3.T;const live=new Set();
     if(showPr){const st=new T.Mesh(new T.TubeGeometry(crv,seg,.0013,5,false),new T.MeshBasicMaterial({color:0xff4d3d,transparent:true}));st.position.z=.0019;st.visible=false;m.add(st);m.userData.stripe=st}V3.plate.add(m);V3.tubes.set(t.id,{m,P:cc.p,col,whip});tint3D(m,showPr?tp:0);
     if(whip){const e=P[eb0.free?n-1:0],e2=P[eb0.free?Math.max(0,n-5):Math.min(n-1,4)];V3.whipEnd.set(t.id,{x:e.x,y:e.y,dir:unit(e.x-e2.x,e.y-e2.y)})}else V3.whipEnd.delete(t.id)}
   for(const [id,o] of V3.tubes)if(!tl.has(id)){dropTube3D(o);V3.tubes.delete(id)}
-  fx3D(ts);
+  trace3D(ts);fx3D(ts);
   // the schematic board
   const hasSch=!!(SCH&&SCH.kind==='pgcl');V3.schBoard.visible=hasSch;
   if(hasSch&&now-V3.schAt>400){V3.schAt=now;const inner=schSvgStr(),key=inner.length+':'+inner.slice(-400)+schBox.w;
