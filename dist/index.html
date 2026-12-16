@@ -916,7 +916,8 @@ function plen(pts){let L=0;for(let i=1;i<pts.length;i++)L+=Math.hypot(pts[i].x-p
 function tubeEnds(A,B){
   const da=A.dir||unit(B.x-A.x,B.y-A.y),db=B.dir||unit(A.x-B.x,A.y-B.y);
   const SA=A.dir?{x:A.x+da[0]*STUB,y:A.y+da[1]*STUB}:A,SB=B.dir?{x:B.x+db[0]*STUB,y:B.y+db[1]*STUB}:B;
-  return {da,db,SA,SB};
+  const head=[A];if(A.dir)head.push(SA);
+  return {da,db,SA,SB,head,tail:B.dir?[B]:[]};
 }
 // Free-length tubes (Easy): a generous bend radius, and a soft search for a shape that keeps
 // clear of components - a few bulges/lead lengths are tried and the one crossing the least
@@ -926,12 +927,10 @@ function obstacles(){OBST=M.comps.map(c=>{const [w,h]=dims(c);const a=toWorldOf(
 function hits(pts,A,B){let n=0;for(const p of pts){if(Math.hypot(p.x-A.x,p.y-A.y)<34||Math.hypot(p.x-B.x,p.y-B.y)<34)continue;
   for(const o of OBST)if(p.x>o.x0&&p.x<o.x1&&p.y>o.y0&&p.y<o.y1){n++;break}}return n}
 function tubeCtrl(A,B,avoid,pull){
-  const {da,db,SA,SB}=tubeEnds(A,B),d=Math.hypot(SB.x-SA.x,SB.y-SA.y),L=clamp(d*.55,95,240);
+  const E=tubeEnds(A,B),{da,db,SA,SB}=E,d=Math.hypot(SB.x-SA.x,SB.y-SA.y),L=Math.min(clamp(d*.55,95,240),Math.max(20,d*.9)); // short leads between close ends, or the curve loops
   const ka=A.dir?L:L*.5,kb=B.dir?L:L*.5,[nx,ny]=[-(SB.y-SA.y)/(d||1),(SB.x-SA.x)/(d||1)];
-  const mk=(m,sh)=>{const pts=[A];if(A.dir)pts.push(SA);
-    cub(SA,{x:SA.x+da[0]*ka*m+nx*sh,y:SA.y+da[1]*ka*m+ny*sh},{x:SB.x+db[0]*kb*m+nx*sh,y:SB.y+db[1]*kb*m+ny*sh},SB,36,pts);if(B.dir)pts.push(B);return pts};
-  if(pull){const pts=[A];if(A.dir)pts.push(SA);
-    cub(SA,{x:SA.x+da[0]*ka+pull[0],y:SA.y+da[1]*ka+pull[1]},{x:SB.x+db[0]*kb+pull[0],y:SB.y+db[1]*kb+pull[1]},SB,36,pts);if(B.dir)pts.push(B);return pts}
+  const mk=(m,sh)=>bentTube(E,ka*m,kb*m,nx*sh,ny*sh);
+  if(pull)return bentTube(E,ka,kb,pull[0],pull[1]);
   const base=mk(1,0);if(!avoid||!OBST.length)return base;
   let best=base,bc=hits(base,A,B)*10;if(bc===0)return base;
   const S=Math.min(300,Math.max(100,d*.65));
@@ -939,20 +938,46 @@ function tubeCtrl(A,B,avoid,pull){
     const c=hits(pts,A,B)*10+plen(pts)/Math.max(d,1)*1.5+Math.abs(sh)/S*.8+(m-1)*.6;if(c<bc){bc=c;best=pts}}
   return best;
 }
+function bentTube(E,ka,kb,ox,oy){const {da,db,SA,SB}=E,pts=E.head.slice();
+  cub(SA,{x:SA.x+da[0]*ka+ox,y:SA.y+da[1]*ka+oy},{x:SB.x+db[0]*kb+ox,y:SB.y+db[1]*kb+oy},SB,36,pts);pts.push(...E.tail);return pts}
+// The shape as drawn by the curves above can still hold a small crease where two of them meet or
+// where one nearly turns back on itself. The tube follows a B-spline through points spaced well
+// apart along that shape instead: it keeps the course, rounds off anything tighter than a tube can
+// bend, and leaves each fitting straight along its stub.
+function tubeCurve(A,B,len,pull){return smoothTube(tubeCurve0(A,B,len,pull),A,B)}
+// a small loop - the tube crossing itself just after a bend - is cut out; the spline then rounds the corner
+function cutLoops(P){const L=plen(P);let Q=P.slice(),guard=0;
+  const X=(a,b,c,d)=>{const r=[b.x-a.x,b.y-a.y],s=[d.x-c.x,d.y-c.y],den=r[0]*s[1]-r[1]*s[0];if(Math.abs(den)<1e-9)return null;
+    const t=((c.x-a.x)*s[1]-(c.y-a.y)*s[0])/den,u=((c.x-a.x)*r[1]-(c.y-a.y)*r[0])/den;return t>0&&t<1&&u>0&&u<1?{x:a.x+r[0]*t,y:a.y+r[1]*t}:null};
+  outer:while(guard++<6){let acc=0;const cum=[0];for(let i=1;i<Q.length;i++){acc+=Math.hypot(Q[i].x-Q[i-1].x,Q[i].y-Q[i-1].y);cum.push(acc)}
+    for(let i=1;i<Q.length-2;i++)for(let j=i+2;j<Q.length-2;j++){if(cum[j]-cum[i]>Math.max(160,L*.35))break;const p=X(Q[i],Q[i+1],Q[j],Q[j+1]);
+      if(p){Q=[...Q.slice(0,i+1),p,...Q.slice(j+1)];continue outer}}
+    break}
+  return Q}
+function smoothTube(P,A,B){P=cutLoops(P);const L=plen(P);if(L<3*STUB)return P;
+  const sp=clamp(L/14,22,48),at=d=>{let acc=0;for(let i=1;i<P.length;i++){const l=Math.hypot(P[i].x-P[i-1].x,P[i].y-P[i-1].y);if(acc+l>=d){const f=(d-acc)/(l||1);return {x:P[i-1].x+(P[i].x-P[i-1].x)*f,y:P[i-1].y+(P[i].y-P[i-1].y)*f}}acc+=l}return P[P.length-1]};
+  const s0=A.dir?STUB:0,s1=B.dir?STUB:0,C=[A];if(A.dir)C.push(at(STUB));
+  const m=Math.max(1,Math.round((L-s0-s1)/sp));for(let k=1;k<m;k++)C.push(at(s0+(L-s0-s1)*k/m));
+  if(B.dir)C.push(at(L-STUB));C.push(B);
+  const Q=[C[0],C[0],...C,C[C.length-1],C[C.length-1]],out=[{x:A.x,y:A.y}];
+  for(let i=0;i+3<Q.length;i++){const [p0,p1,p2,p3]=[Q[i],Q[i+1],Q[i+2],Q[i+3]];
+    for(let j=1;j<=8;j++){const t=j/8,t2=t*t,t3=t2*t,b0=(1-t)**3/6,b1=(3*t3-6*t2+4)/6,b2=(-3*t3+3*t2+3*t+1)/6,b3=t3/6;
+      out.push({x:b0*p0.x+b1*p1.x+b2*p2.x+b3*p3.x,y:b0*p0.y+b1*p1.y+b2*p2.y+b3*p3.y})}}
+  out[out.length-1]={x:B.x,y:B.y};return out}
 // a tube of fixed length hangs: its middle sags until the length matches, ends still perpendicular
 // pull: the tube's "pre-tension" set by grabbing it - for a free tube the bulge, for a fixed-length
 // tube the direction its slack falls (down by default, as on a vertical board)
-function tubeCurve(A,B,len,pull){
+function tubeCurve0(A,B,len,pull){
   if(!len)return tubeCtrl(A,B,true,pull);
   const dir=pull?unit(pull[0],pull[1]):[0,1];
-  const {da,db,SA,SB}=tubeEnds(A,B);const k=clamp(len*.2,65,130);
+  const E=tubeEnds(A,B),{da,db,SA,SB}=E;const k=Math.min(clamp(len*.2,65,130),Math.max(20,Math.hypot(SB.x-SA.x,SB.y-SA.y)*.9));
   const c1={x:SA.x+da[0]*k,y:SA.y+da[1]*k},c2={x:SB.x+db[0]*k,y:SB.y+db[1]*k};
-  const head=[A];if(A.dir)head.push(SA);
-  const one=()=>{const pts=head.slice();cub(SA,c1,c2,SB,36,pts);if(B.dir)pts.push(B);return pts};
+  const head=E.head;
+  const one=()=>{const pts=head.slice();cub(SA,c1,c2,SB,36,pts);pts.push(...E.tail);return pts};
   const cd=Math.hypot(SB.x-SA.x,SB.y-SA.y),u=unit(SB.x-SA.x,SB.y-SA.y),ud=u[0]*dir[0]+u[1]*dir[1];
   let tt=[u[0]-dir[0]*ud,u[1]-dir[1]*ud];if(Math.hypot(...tt)<.2)tt=[-dir[1],dir[0]];tt=unit(tt[0],tt[1]);const h=Math.max(24,cd/3);
   const two=sag=>{const pts=head.slice();const Mp={x:(SA.x+SB.x)/2+dir[0]*sag,y:(SA.y+SB.y)/2+dir[1]*sag};
-    cub(SA,c1,{x:Mp.x-tt[0]*h,y:Mp.y-tt[1]*h},Mp,20,pts);cub(Mp,{x:Mp.x+tt[0]*h,y:Mp.y+tt[1]*h},c2,SB,20,pts);if(B.dir)pts.push(B);return pts};
+    cub(SA,c1,{x:Mp.x-tt[0]*h,y:Mp.y-tt[1]*h},Mp,20,pts);cub(Mp,{x:Mp.x+tt[0]*h,y:Mp.y+tt[1]*h},c2,SB,20,pts);pts.push(...E.tail);return pts};
   const p1=one();if(plen(p1)>=len)return p1;
   let lo=0,hi=len;if(plen(two(0))>=len)return two(0);
   for(let i=0;i<22;i++){const m=(lo+hi)/2;if(plen(two(m))<len)lo=m;else hi=m}
