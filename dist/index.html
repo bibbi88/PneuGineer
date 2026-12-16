@@ -2678,7 +2678,7 @@ function vrDrop(i){const g=V3.grab[i];if(!g)return;delete V3.grab[i];
     else{undoS.pop()}
     if(g.tooFar)vrToast('The tube does not reach that far');updBtns();dirty=true}}
 V3.gs=[false,false];
-const LAB_BUILD='v12'; // shown in the headset, to tell which version a cached browser runs
+const LAB_BUILD='v13'; // shown in the headset, to tell which version a cached browser runs
 function vrErr(e){console.error(e);vrToast('Error: '+(e&&e.message||e))}
 function gripOn(i){if(V3.gs[i])return;V3.gs[i]=true;V3.gN=(V3.gN||0)+1;try{vrGrab(V3.ctrls[i],i,true)}catch(e){vrErr(e)}}
 function gripOff(i){if(!V3.gs[i])return;V3.gs[i]=false;if(V3.tg[i])return;try{vrDrop(i)}catch(e){vrErr(e)}}
@@ -2761,6 +2761,14 @@ function animPuff3D(g,leak,t){const U=g.userData;
   U.rings.forEach((m,i)=>{const ph=(t*3.4+i/7)%1,r=8*S3+ph*L,w=Math.min(r*.3,.022)*(.45+.55*Math.abs(Math.sin(i*1.7)));m.visible=true;m.material.color.setHex(0x1583e8);m.position.set(r,0,0);m.scale.setScalar(Math.max(w,.002));m.material.opacity=1-ph});
   U.streaks.forEach((m,i)=>{const ph=(t*5+i/6)%1,a=(i-2.5)*.12,r0=(6+ph*L/S3*.8)*S3;m.visible=true;m.position.set(r0,r0*a,(i%2?1:-1)*r0*a*.6);m.scale.set(30*S3,.012,.012);m.material.opacity=(1-ph)*.95});
   const pr=(8+4*Math.sin(t*12))*S3;U.warn.visible=true;U.warn.scale.setScalar(pr);U.warn.rotation.set(0,0,0);U.warn.material.opacity=.85}
+// the service unit's supply hose: rises from its inlet, over the plate's top edge and down behind it
+function supHose3D(){const T=V3.T;V3.hoses=V3.hoses||new Map();const live=new Set();
+  for(const c of M.comps){if(c.type!=='supply')continue;live.add(c.id);const up=((c.rot||0)%360+360)%360<90||((c.rot||0)%360+360)%360>=270;
+    const s=toWorldOf(c,50,up?20:192),sig=[s.x,s.y,up].join();let h=V3.hoses.get(c.id);if(h&&h.sig===sig)continue;
+    if(h){V3.plate.remove(h.m);h.m.geometry.dispose()}
+    const z=FACE+.0045,y0=s.y,top=-14,pts=[pl3(s.x,y0,z),pl3(s.x,(y0+top)/2,z+.004),pl3(s.x,top+8,z+.01),pl3(s.x,top-14,z+.006),pl3(s.x,top-26,FACE-.012),pl3(s.x,top-22,-.03),pl3(s.x,top+10,-.06),pl3(s.x,top+120,-.07)];
+    const m=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),48,4.5*S3,10,false),V3.mat3.foot);V3.plate.add(m);V3.hoses.set(c.id,{m,sig})}
+  for(const [id,h] of V3.hoses)if(!live.has(id)){V3.plate.remove(h.m);h.m.geometry.dispose();V3.hoses.delete(id)}}
 function trace3D(t){const T=V3.T,id=traced(),o=id!=null&&V3.tubes.get(id),key=o?o.m.uuid:'';
   if(V3.trKey!==key){V3.trKey=key;if(V3.tr){V3.plate.remove(V3.tr);V3.tr.geometry.dispose();V3.tr.material.dispose();V3.tr=null}
     if(o){const pa=o.m.geometry.parameters;V3.tr=new T.Mesh(new T.TubeGeometry(pa.path,pa.tubularSegments,.0062,8,false),new T.MeshBasicMaterial({color:0xfacc15,transparent:true,opacity:.5,depthWrite:false}));V3.plate.add(V3.tr)}}
@@ -2809,7 +2817,7 @@ function sync3D(now){const T=V3.T;const live=new Set();
     if(showPr){const st=new T.Mesh(new T.TubeGeometry(crv,seg,.0013,5,false),new T.MeshBasicMaterial({color:0xff4d3d,transparent:true}));st.position.z=.0019;st.visible=false;m.add(st);m.userData.stripe=st}V3.plate.add(m);V3.tubes.set(t.id,{m,P:cc.p,col,whip});tint3D(m,showPr?tp:0);
     if(whip){const e=P[eb0.free?n-1:0],e2=P[eb0.free?Math.max(0,n-5):Math.min(n-1,4)];V3.whipEnd.set(t.id,{x:e.x,y:e.y,dir:unit(e.x-e2.x,e.y-e2.y)})}else V3.whipEnd.delete(t.id)}
   for(const [id,o] of V3.tubes)if(!tl.has(id)){dropTube3D(o);V3.tubes.delete(id)}
-  trace3D(ts);fx3D(ts);
+  trace3D(ts);fx3D(ts);supHose3D();
   // the schematic board
   const hasSch=!!(SCH&&SCH.kind==='pgcl');V3.schBoard.visible=hasSch;
   if(hasSch&&now-V3.schAt>400){V3.schAt=now;const inner=schSvgStr(),key=inner.length+':'+inner.slice(-400)+schBox.w;
@@ -2877,7 +2885,7 @@ function extras3D(c,o,g,X,Y){const T=V3.T,M3=V3.mat3,ty=c.type;
       const z=topAt(sx,sy),hd=new T.Mesh(new T.SphereGeometry(4.6*S3,16,8,0,Math.PI*2,0,Math.PI/2));hd.rotation.x=Math.PI/2;hd.scale.y=.4;hd.position.set(X(sx),Y(sy),z);skin(hd,o);g.add(hd)}}
   if(ty==='supply'){const bowl=new T.Mesh(roundedBox3D(40*S3,44*S3,.016,14*S3,.003),M3.glass);bowl.position.set(X(51),Y(182),FACE+.003);g.add(bowl);
     const cup=new T.Mesh(roundedBox3D(26*S3,9*S3,.008,4*S3,.0015),new T.MeshStandardMaterial({color:0x9db4c4,roughness:.4}));cup.position.set(X(51),Y(194.5),FACE+.0015);g.add(cup);
-    const pipe=new T.Mesh(new T.CylinderGeometry(4.5*S3,4.5*S3,58*S3,16),M3.foot);pipe.position.set(X(50),Y(-9),FACE+.0045);g.add(pipe)}
+    /* the hose from the compressor is drawn by supHose3D: up over the plate's top edge and away behind it */}
   const col=()=>new T.MeshStandardMaterial({color:KNOBCOL[c.cfg.col]||KNOBCOL.green,roughness:.35,metalness:.1});
   if(ty==='btn'){const z=FACE+.008;
     const bez=new T.Mesh(new T.CylinderGeometry(31*S3,31*S3,.004,40),M3.foot);bez.rotation.x=Math.PI/2;bez.position.set(X(60),Y(70),z+.002);g.add(bez);
