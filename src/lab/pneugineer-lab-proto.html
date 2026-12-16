@@ -2228,7 +2228,7 @@ function buildBench3D(T,mat,zc){const g=new T.Group();V3.scene.add(g);V3.bench=g
      box(tw,.006,td,0,yb,tz,mat(0x3a4048),d);for(const sx of [-1,1])box(.006,th,td,sx*(tw/2-.003),yb+th/2,tz,tm,d);box(tw,th,.006,0,yb+th/2,-td+.003,tm,d)}
     const bar=new T.Mesh(new T.CylinderGeometry(.013,.013,cw-.04,20),alu);bar.rotation.z=Math.PI/2;bar.position.set(0,dh/2-.02,.03);d.add(bar);bar.userData={drawer:k};V3.benchHits.push(bar);
     for(const sx of [-1,1])box(.02,.02,.02,sx*(cw/2-.04),dh/2-.02,.02,alu,d);
-    if(k<2){const tape=tapeLabel(k===0?'Martin dundundundun dundundundudum dundun':'',cw*.62,.022);tape.position.set(-.02,dh/2-.02,.0435);d.add(tape)}
+    if(k<2){const tape=tapeLabel(k===0?'Martin B dundundundun dundundundudum dundun':'',cw*.62,.022);tape.position.set(-.02,dh/2-.02,.0435);d.add(tape)}
     if(k===0){const lb=label3D('laskurit',.08,.018,{bg:'#fff',fg:'#111'});lb.position.set(0,-.01,.0185);d.add(lb)}
     // what lies in it: spare fittings, a silencer, a short coil of tube - nothing the plate needs
     const zz=-(cd-.04)/2+.15,ft=mat(0x1f5fbf,{metalness:.3,roughness:.4}),bk=mat(0x1a1c1f,{roughness:.5});
