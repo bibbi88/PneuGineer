@@ -2426,8 +2426,19 @@ function vrDrop(i){const g=V3.grab[i];if(!g)return;delete V3.grab[i];
     else{undoS.pop()}
     if(g.tooFar)vrToast('The tube does not reach that far');updBtns();dirty=true}}
 V3.gs=[false,false];
-function gripOn(i){if(V3.gs[i])return;V3.gs[i]=true;vrGrab(V3.ctrls[i],i)}
-function gripOff(i){if(!V3.gs[i])return;V3.gs[i]=false;vrDrop(i)}
+const LAB_BUILD='VR grab 3 (2026-12-16)'; // shown in the headset, to tell which version a cached browser runs
+function vrErr(e){console.error(e);vrToast('Error: '+(e&&e.message||e))}
+function gripOn(i){if(V3.gs[i])return;V3.gs[i]=true;V3.gN=(V3.gN||0)+1;try{vrGrab(V3.ctrls[i],i)}catch(e){vrErr(e)}}
+function gripOff(i){if(!V3.gs[i])return;V3.gs[i]=false;try{vrDrop(i)}catch(e){vrErr(e)}}
+// a status line under the view while in VR: the build, the grip buttons, and what each hand aims at
+function vrHud(now){if(!V3.R.xr.isPresenting){if(V3.hud)V3.hud.visible=false;return}if(now-(V3.hudAt||0)<250)return;V3.hudAt=now;
+  const T=V3.T;if(!V3.hud){const {cv,tex}=canvasTex(1024,96);const m=new T.Mesh(new T.PlaneGeometry(.5,.047),new T.MeshBasicMaterial({map:tex,transparent:true,depthTest:false}));
+    m.renderOrder=998;m.position.set(0,-.26,-.7);V3.cam.add(m);V3.hud=m;V3.hudCv=cv;V3.hudTex=tex}
+  V3.hud.visible=true;const name=h=>!h?'–':h.kind==='lib'?'library: '+DEFS[h.o.lib.t].name:h.kind==='coil'?'tube '+h.o.tube.len+' mm':h.kind==='end'?'tube end':h.kind==='port'?'fitting':(h.c.label||DEFS[h.c.type].name)+(h.n?' ('+h.n+')':'');
+  const part=V3.ctrls.map((c,i)=>{const s=c.userData.src,hand=s?(s.handedness==='left'?'L':'R'):(i?'2':'1');if(!s)return hand+': –';
+    let h=null;try{h=V3.grab[i]?null:vrTarget(ctrlRay(c))}catch{}return \`\${hand}: grip \${V3.gs[i]?'●':'○'} \${V3.grab[i]?'holding '+V3.grab[i].kind:name(h)}\`});
+  const g=V3.hudCv.getContext('2d');g.clearRect(0,0,1024,96);g.fillStyle='rgba(20,26,34,.82)';g.fillRect(0,0,1024,96);g.fillStyle='#fff';g.font='26px Arial';
+  g.fillText(LAB_BUILD+' · grips seen: '+(V3.gN||0),16,36);g.fillText(part.join('    '),16,76);V3.hudTex.needsUpdate=true}
 function pollGrips(){(V3.ctrls||[]).forEach((c,i)=>{const s=c.userData.src,g=s&&s.gamepad,b=g&&g.buttons[1];if(!b)return;
   if(b.pressed&&!V3.gs[i])gripOn(i);else if(!b.pressed&&V3.gs[i])gripOff(i)})}
 function vrDropAll(){V3.gs=[false,false];for(const k of Object.keys(V3.grab))vrDrop(+k)}
@@ -2444,7 +2455,7 @@ async function enterVR(){if(!navigator.xr)return;let s=null;
     V3.R.xr.setReferenceSpaceType(floor?'local-floor':'local');await V3.R.xr.setSession(s);
     V3.vrBase=floor?0:1.6;V3.lift=vrSavedLift();V3.vrT=0;V3.autoDone=V3.lift!==null;if(V3.lift===null)V3.lift=0;
     V3.rig.position.set(0,V3.vrBase-V3.lift,.55);V3.rig.rotation.set(0,0,0);V3.cam.position.set(0,0,0);V3.cam.rotation.set(0,0,0);
-    vrSay('In VR'+(floor?'':' (no floor height from the headset – standing height assumed)')+' · grip: take and place parts and tubes · trigger: press, switch, fasten · right stick up/down: plate height')
+    vrSay('In VR · '+LAB_BUILD+(floor?'':' (no floor height from the headset – standing height assumed)')+' · grip: take and place parts and tubes · trigger: press, switch, fasten · right stick up/down: plate height')
     setTimeout(()=>vrToast('Grip: take and place parts and tubes · Trigger: press, switch and fasten'),1500)}
   catch(e){console.error(e);V3.vrErr=true;vrSay('VR could not start: '+(e&&(e.name?e.name+' – ':'')+(e.message||e)));try{if(s)await s.end()}catch{}}}
 // Height: the world is lifted by V3.lift metres (the rig lowered). A headset whose floor is set wrong
@@ -2678,9 +2689,9 @@ function updCyl3D(o,c){const S=c.cfg.stroke,tip=cylTip(c),cb=tip-CAM.len,x0=S+11
   o.cam.position.x=o.X(cb)}
 function frame3D(t,xf){const now=performance.now();if(V3.R.xr.isPresenting){tick();vrSticks(Math.min(.05,(now-(V3.lt||now))/1000))}V3.lt=now;
   if(!V3.R.xr.isPresenting){const o=V3.orbit,cam=V3.cam;cam.position.set(o.tx+o.dist*Math.sin(o.yaw)*Math.cos(o.pitch),o.ty-o.dist*Math.sin(o.pitch),o.tz+o.dist*Math.cos(o.yaw)*Math.cos(o.pitch));cam.lookAt(o.tx,o.ty,o.tz)}
-  else V3.ctrls.forEach((c,i)=>{if(V3.grab[i]){vrHold(i);const w=platePt(ctrlRay(c));c.userData.ray.scale.z=w?w.dist:2.5;c.userData.ray.material.color.set(0xffa23a);return}
+  else V3.ctrls.forEach((c,i)=>{if(V3.grab[i]){try{vrHold(i)}catch(e){vrErr(e);delete V3.grab[i]}const w=platePt(ctrlRay(c));c.userData.ray.scale.z=w?w.dist:2.5;c.userData.ray.material.color.set(0xffa23a);return}
     const h=vrTarget(ctrlRay(c));c.userData.ray.scale.z=h?h.dist:2.5;c.userData.ray.material.color.set(!h?0xffd84a:h.kind==='ctl'?0x4ade80:0x5ec8ff)})
-  if(V3.libSig!==palSignature())buildLibrary3D();
+  if(V3.libSig!==palSignature())buildLibrary3D();try{vrHud(now)}catch{}
   sync3D(now);V3.R.render(V3.scene,V3.cam)}
 $('b3d').onclick=toggle3D;$('bVR').onclick=enterVR;
 
