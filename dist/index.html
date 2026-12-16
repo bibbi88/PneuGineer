@@ -2326,8 +2326,14 @@ function touchRay(c){const T=V3.T,pos=new T.Vector3().setFromMatrixPosition(c.ma
     if(L.z<b.z0||L.z>b.z1||Math.abs(L.x-b.cx)>b.hw||Math.abs(L.y-b.cy)>b.hh)continue;if(!best||L.z<best.L.z)best={S,L}}
   if(!best)return false;const {S,L}=best,o=S.localToWorld(new T.Vector3(L.x,L.y,.35)),e=S.localToWorld(new T.Vector3(L.x,L.y,-.1));
   V3.ray.ray.origin.copy(o);V3.ray.ray.direction.copy(e.sub(o).normalize());return true}
-function vrPress(c,i){pressCtl(pick3D(ctrlRay(c)),'c'+i)}
-function vrRelease(i){releaseCtl('c'+i)}
+// The trigger (index finger) works what it points at - a button, switch, knob or the blue fastening
+// knob - and anywhere else takes hold like the grip: a part, a part from the library, a tube coil,
+// a tube end. Let go of the trigger to put it down.
+V3.tg=[false,false];
+function vrPress(c,i){let h;try{h=vrTarget(ctrlRay(c))}catch(e){vrErr(e);return}
+  if(h&&h.kind==='ctl'){pressCtl(h,'c'+i);return}
+  if(V3.grab[i])return;V3.tg[i]=true;V3.gN=(V3.gN||0)+1;try{vrGrab(c,i)}catch(e){vrErr(e)}}
+function vrRelease(i){releaseCtl('c'+i);if(V3.tg[i]){V3.tg[i]=false;if(!V3.gs[i])try{vrDrop(i)}catch(e){vrErr(e)}}}
 // ---- building in VR: the grip button (under the middle finger) takes hold of what the ray points
 // at - a part on the plate or in the library, a tube coil in the rack, a tube end, or (Easy) a free
 // fitting to pull a tube from. Let go over the plate to put it there - it snaps to the slots as in
@@ -2350,9 +2356,10 @@ function vrTarget(ray){const cand=[];
   const h1=ray.intersectObjects([...(V3.libHits||[]),...(V3.rackHits||[])],false)[0];
   if(h1)cand.push({kind:h1.object.userData.lib?'lib':'coil',o:h1.object.userData,dist:h1.distance});
   const w=platePt(ray);
-  if(onPlate3(w)){const te=vrTubeEndAt(w);
+  // a tube end or a free fitting only when the ray lands right on it, so pointing at a part's body takes the part
+  if(onPlate3(w)){const te=vrTubeEndAt(w,13);
     if(te)cand.push({kind:'end',...te,w,dist:w.dist-.05});
-    else{const pt=vrPortAt(w,null,20);if(pt&&!tubeAt(pt.c.id,pt.p.k))cand.push({kind:'port',...pt,w,dist:w.dist-.05})}}
+    else{const pt=vrPortAt(w,null,13);if(pt&&!tubeAt(pt.c.id,pt.p.k))cand.push({kind:'port',...pt,w,dist:w.dist-.05})}}
   const hc=pick3D(ray);if(hc)cand.push({kind:hc.n?'ctl':'comp',c:hc.c,n:hc.n,w,dist:hc.dist});
   cand.sort((a,b)=>a.dist-b.dist);return cand[0]||null}
 function buzz(i,a){try{const s=V3.ctrls[i].userData.src,h=s&&s.gamepad&&s.gamepad.hapticActuators&&s.gamepad.hapticActuators[0];if(h&&h.pulse)h.pulse(a||.4,40)}catch{}}
@@ -2367,7 +2374,7 @@ function makeGhost(t,over){const T=V3.T,d=DEFS[t],c={type:t,cfg:{...JSON.parse(J
   m.scale.set((W+36+ex)*S3,(H+36)*S3,1);m.visible=false;V3.plate.add(m);return {m,W,H,ex}}
 function dropGhost(g){if(!g)return;V3.plate.remove(g.m);g.m.geometry.dispose();if(g.m.material.map)g.m.material.map.dispose();g.m.material.dispose()}
 function vrGrab(ctl,i){if(V3.grab[i])return;const ray=ctrlRay(ctl),h=vrTarget(ray);
-  if(!h){buzz(i,.1);vrToast('Nothing to take there – point the ray at a part, a tube coil or a tube end, or hold the controller against it');return}
+  if(!h){buzz(i,.1);if(!V3.tg[i])vrToast('Nothing to take there – point the ray at a part, a tube coil or a tube end, or hold the controller against it');return}
   if(h.kind==='comp'||h.kind==='ctl'){const c=h.c,w=h.w||platePt(ray);
     if(VRHELD.has(c)||!w)return;
     // a part fastened to the plate is loosened while it is held and fastened again where it is put down
@@ -2426,17 +2433,17 @@ function vrDrop(i){const g=V3.grab[i];if(!g)return;delete V3.grab[i];
     else{undoS.pop()}
     if(g.tooFar)vrToast('The tube does not reach that far');updBtns();dirty=true}}
 V3.gs=[false,false];
-const LAB_BUILD='VR grab 3 (2026-12-16)'; // shown in the headset, to tell which version a cached browser runs
+const LAB_BUILD='VR grab 4 (2026-12-16)'; // shown in the headset, to tell which version a cached browser runs
 function vrErr(e){console.error(e);vrToast('Error: '+(e&&e.message||e))}
 function gripOn(i){if(V3.gs[i])return;V3.gs[i]=true;V3.gN=(V3.gN||0)+1;try{vrGrab(V3.ctrls[i],i)}catch(e){vrErr(e)}}
-function gripOff(i){if(!V3.gs[i])return;V3.gs[i]=false;try{vrDrop(i)}catch(e){vrErr(e)}}
+function gripOff(i){if(!V3.gs[i])return;V3.gs[i]=false;if(V3.tg[i])return;try{vrDrop(i)}catch(e){vrErr(e)}}
 // a status line under the view while in VR: the build, the grip buttons, and what each hand aims at
 function vrHud(now){if(!V3.R.xr.isPresenting){if(V3.hud)V3.hud.visible=false;return}if(now-(V3.hudAt||0)<250)return;V3.hudAt=now;
   const T=V3.T;if(!V3.hud){const {cv,tex}=canvasTex(1024,96);const m=new T.Mesh(new T.PlaneGeometry(.5,.047),new T.MeshBasicMaterial({map:tex,transparent:true,depthTest:false}));
     m.renderOrder=998;m.position.set(0,-.26,-.7);V3.cam.add(m);V3.hud=m;V3.hudCv=cv;V3.hudTex=tex}
   V3.hud.visible=true;const name=h=>!h?'–':h.kind==='lib'?'library: '+DEFS[h.o.lib.t].name:h.kind==='coil'?'tube '+h.o.tube.len+' mm':h.kind==='end'?'tube end':h.kind==='port'?'fitting':(h.c.label||DEFS[h.c.type].name)+(h.n?' ('+h.n+')':'');
   const part=V3.ctrls.map((c,i)=>{const s=c.userData.src,hand=s?(s.handedness==='left'?'L':'R'):(i?'2':'1');if(!s)return hand+': –';
-    let h=null;try{h=V3.grab[i]?null:vrTarget(ctrlRay(c))}catch{}return \`\${hand}: grip \${V3.gs[i]?'●':'○'} \${V3.grab[i]?'holding '+V3.grab[i].kind:name(h)}\`});
+    let h=null;try{h=V3.grab[i]?null:vrTarget(ctrlRay(c))}catch{}return \`\${hand}: trigger \${V3.tg[i]?'●':'○'} grip \${V3.gs[i]?'●':'○'} \${V3.grab[i]?'holding '+V3.grab[i].kind:name(h)}\`});
   const g=V3.hudCv.getContext('2d');g.clearRect(0,0,1024,96);g.fillStyle='rgba(20,26,34,.82)';g.fillRect(0,0,1024,96);g.fillStyle='#fff';g.font='26px Arial';
   g.fillText(LAB_BUILD+' · grips seen: '+(V3.gN||0),16,36);g.fillText(part.join('    '),16,76);V3.hudTex.needsUpdate=true}
 function pollGrips(){(V3.ctrls||[]).forEach((c,i)=>{const s=c.userData.src,g=s&&s.gamepad,b=g&&g.buttons[1];if(!b)return;
@@ -2455,8 +2462,8 @@ async function enterVR(){if(!navigator.xr)return;let s=null;
     V3.R.xr.setReferenceSpaceType(floor?'local-floor':'local');await V3.R.xr.setSession(s);
     V3.vrBase=floor?0:1.6;V3.lift=vrSavedLift();V3.vrT=0;V3.autoDone=V3.lift!==null;if(V3.lift===null)V3.lift=0;
     V3.rig.position.set(0,V3.vrBase-V3.lift,.55);V3.rig.rotation.set(0,0,0);V3.cam.position.set(0,0,0);V3.cam.rotation.set(0,0,0);
-    vrSay('In VR · '+LAB_BUILD+(floor?'':' (no floor height from the headset – standing height assumed)')+' · grip: take and place parts and tubes · trigger: press, switch, fasten · right stick up/down: plate height')
-    setTimeout(()=>vrToast('Grip: take and place parts and tubes · Trigger: press, switch and fasten'),1500)}
+    vrSay('In VR · '+LAB_BUILD+(floor?'':' (no floor height from the headset – standing height assumed)')+' · trigger or grip: take and place parts and tubes; trigger on a button or knob works it · right stick up/down: plate height')
+    setTimeout(()=>vrToast('Trigger or grip: take and place parts and tubes · Trigger on a button or knob: work it'),1500)}
   catch(e){console.error(e);V3.vrErr=true;vrSay('VR could not start: '+(e&&(e.name?e.name+' – ':'')+(e.message||e)));try{if(s)await s.end()}catch{}}}
 // Height: the world is lifted by V3.lift metres (the rig lowered). A headset whose floor is set wrong
 // puts the plate at the wrong height, so a standing head that comes out implausibly high or low is
