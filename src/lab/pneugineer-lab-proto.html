@@ -2151,6 +2151,7 @@ function build3D(T){
   wall(14,3.2,0,-3.2,0);wall(14,3.2,-5,0,Math.PI/2);wall(14,3.2,5,0,-Math.PI/2);wall(14,3.2,0,5,Math.PI);
   // the plate, held in an aluminium profile stand on castors
   const P=new T.Group();P.position.set(0,PLATE_Z0+PLATE.h*S3/2,-.3);scene.add(P);V3.plate=P;
+  P.userData.touch={cx:0,cy:0,hw:(PLATE.w/2+40)*S3,hh:(PLATE.h/2+40)*S3,z0:-.04,z1:.14};
   const pw=(PLATE.w+28)*S3,ph=(PLATE.h+28)*S3,{cv:pc,tex:pt}=canvasTex(2048,Math.round(2048*ph/pw));
   const side=mat(0x8b939c,{metalness:.5,roughness:.45});
   V3.plateTex=pt;const pm=new T.Mesh(new T.BoxGeometry(pw,ph,.025),[side,side,side,side,new T.MeshStandardMaterial({map:pt,roughness:.5,metalness:.35}),side]);pm.position.z=-.0125;P.add(pm);
@@ -2180,8 +2181,8 @@ function build3D(T){
   V3.ctrls=[0,1].map(i=>{const c=R.xr.getController(i);const ray=new T.Line(rayG,new T.LineBasicMaterial({color:0xffd84a}));ray.scale.z=2.5;c.add(ray);
     const body=new T.Mesh(new T.CylinderGeometry(.018,.022,.11,12),mat(0x23272d));body.rotation.x=Math.PI/2;body.position.z=.05;c.add(body);
     c.userData.ray=ray;c.addEventListener('selectstart',()=>vrPress(c,i));c.addEventListener('selectend',()=>vrRelease(i));
-    c.addEventListener('squeezestart',()=>vrGrab(c,i));c.addEventListener('squeezeend',()=>vrDrop(i));
-    c.addEventListener('connected',e=>{c.userData.src=e.data});c.addEventListener('disconnected',()=>{vrDrop(i);c.userData.src=null});rig.add(c);return c});
+    c.addEventListener('squeezestart',()=>gripOn(i));c.addEventListener('squeezeend',()=>gripOff(i));
+    c.addEventListener('connected',e=>{c.userData.src=e.data});c.addEventListener('disconnected',()=>{gripOff(i);vrDrop(i);c.userData.src=null});rig.add(c);return c});
   // desktop: orbit around the plate
   V3.orbit={yaw:0,pitch:-.1,dist:3.9,tx:.35,ty:P.position.y+.05,tz:P.position.z+.2};
   let od=null;
@@ -2222,7 +2223,8 @@ function buildLibrary3D(){const T=V3.T;if(V3.lib){V3.scene.remove(V3.lib);V3.lib
   // its own stand, left of the work plate and turned a little towards it
   const lib=new T.Group();lib.position.set(-(pw+2*A+.12)*Math.cos(.35)-0.0,0,V3.plate.position.z+(pw/2)*Math.sin(.35)+.05);lib.rotation.y=.35;V3.scene.add(lib);V3.lib=lib;
   lib.position.x=-(pw/2+A)-(pw/2+A+.06)*Math.cos(.35);lib.position.z=V3.plate.position.z+(pw/2+A+.06)*Math.sin(.35);
-  const cy=PLATE_Z0+ph/2,board=new T.Group();board.position.set(0,cy,0);lib.add(board);
+  const cy=PLATE_Z0+ph/2,board=new T.Group();board.position.set(0,cy,0);lib.add(board);V3.libBoard=board;
+  board.userData.touch={cx:0,cy:0,hw:pw/2+.02,hh:ph/2+.02,z0:-.04,z1:.14};
   const pm=new T.Mesh(new T.BoxGeometry(pw,ph,.025),[side,side,side,side,new T.MeshStandardMaterial({map:V3.plateTex,roughness:.5,metalness:.35}),side]);pm.position.z=-.0125;board.add(pm);
   const prof=(w,h,d,x,y,z)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),alu);m.position.set(x,y,z);lib.add(m)},top=PLATE_Z0+ph+.06,zc=-.0125;
   for(const sx of [-1,1]){const x=sx*(pw/2+A/2);prof(A,top,A,x,top/2,zc);prof(A,A,.72,x,.09,zc);
@@ -2258,7 +2260,7 @@ function buildLibrary3D(){const T=V3.T;if(V3.lib){V3.scene.remove(V3.lib);V3.lib
   if(V3.rack){V3.scene.remove(V3.rack);V3.rack.traverse(m=>{if(m.geometry)m.geometry.dispose();if(m.material&&m.material.map)m.material.map.dispose()})}
   {const rack=new T.Group();V3.rack=rack;V3.scene.add(rack);
    const lens=M.task&&M.task.tubes?TUBE_LENS.filter(L=>M.task.tubes[L]):TUBE_LENS,cols=Object.keys(TUBECOL),cw=.15,RW=lens.length*cw+.16,rh=.17,y0=1.62,RH=y0+.12;
-   const a=-.35,ox=pw/2+A+.08;rack.rotation.y=a;rack.position.set(ox+RW/2*Math.cos(a),0,V3.plate.position.z-RW/2*Math.sin(a));
+   const a=-.35,ox=pw/2+A+.08;rack.userData.touch={cx:0,cy:RH/2,hw:RW/2+.02,hh:RH/2,z0:-.03,z1:.2};rack.rotation.y=a;rack.position.set(ox+RW/2*Math.cos(a),0,V3.plate.position.z-RW/2*Math.sin(a));
    for(const sx of [-1,1]){const x=sx*(RW/2);const up=new T.Mesh(new T.BoxGeometry(A,RH,A),alu);up.position.set(x,RH/2,0);rack.add(up);
      const ft=new T.Mesh(new T.BoxGeometry(A,A,.5),alu);ft.position.set(x,A/2,0);rack.add(ft)}
    const sign=label3D('Tubes',.16,.045);sign.position.set(0,RH+.04,0);rack.add(sign);
@@ -2282,7 +2284,15 @@ function pressCtl(h,who){if(!h||!h.n)return false;const c=h.c,d=DEFS[c.type];
   if(d.ctl){const r=d.ctl(c,h.n,true);if(r==='cfg')refreshInspector()}V3.press.set(who,{c,n:h.n});dirty=true;return true}
 function releaseCtl(who){const p=V3.press.get(who);if(!p)return;V3.press.delete(who);const d=DEFS[p.c.type];if(d.ctl)d.ctl(p.c,p.n,false);dirty=true}
 function releaseAll3D(){for(const k of [...V3.press.keys()])releaseCtl(k)}
-function ctrlRay(c){const T=V3.T,m=new T.Matrix4().extractRotation(c.matrixWorld);V3.ray.ray.origin.setFromMatrixPosition(c.matrixWorld);V3.ray.ray.direction.set(0,0,-1).applyMatrix4(m);return V3.ray}
+function ctrlRay(c){const T=V3.T;if(touchRay(c))return V3.ray;const m=new T.Matrix4().extractRotation(c.matrixWorld);V3.ray.ray.origin.setFromMatrixPosition(c.matrixWorld);V3.ray.ray.direction.set(0,0,-1).applyMatrix4(m);return V3.ray}
+// Reaching out and holding the controller against the plate, the library board or the tube rack
+// works as well as pointing at it: within a hand's breadth of one of them the ray is replaced by
+// one straight at that surface, through the controller.
+function touchRay(c){const T=V3.T,pos=new T.Vector3().setFromMatrixPosition(c.matrixWorld);let best=null;
+  for(const S of [V3.plate,V3.libBoard,V3.rack]){if(!S)continue;S.updateMatrixWorld();const L=S.worldToLocal(pos.clone()),b=S.userData.touch;if(!b)continue;
+    if(L.z<b.z0||L.z>b.z1||Math.abs(L.x-b.cx)>b.hw||Math.abs(L.y-b.cy)>b.hh)continue;if(!best||L.z<best.L.z)best={S,L}}
+  if(!best)return false;const {S,L}=best,o=S.localToWorld(new T.Vector3(L.x,L.y,.35)),e=S.localToWorld(new T.Vector3(L.x,L.y,-.1));
+  V3.ray.ray.origin.copy(o);V3.ray.ray.direction.copy(e.sub(o).normalize());return true}
 function vrPress(c,i){pressCtl(pick3D(ctrlRay(c)),'c'+i)}
 function vrRelease(i){releaseCtl('c'+i)}
 // ---- building in VR: the grip button (under the middle finger) takes hold of what the ray points
@@ -2323,7 +2333,8 @@ function makeGhost(t,over){const T=V3.T,d=DEFS[t],c={type:t,cfg:{...JSON.parse(J
   const m=new T.Mesh(new T.PlaneGeometry(1,1));thumbTex(t,over,m);m.material.opacity=.65;m.material.transparent=true;m.material.depthTest=false;m.renderOrder=5;
   m.scale.set((W+36+ex)*S3,(H+36)*S3,1);m.visible=false;V3.plate.add(m);return {m,W,H,ex}}
 function dropGhost(g){if(!g)return;V3.plate.remove(g.m);g.m.geometry.dispose();if(g.m.material.map)g.m.material.map.dispose();g.m.material.dispose()}
-function vrGrab(ctl,i){if(V3.grab[i])return;const ray=ctrlRay(ctl),h=vrTarget(ray);if(!h){buzz(i,.1);return}
+function vrGrab(ctl,i){if(V3.grab[i])return;const ray=ctrlRay(ctl),h=vrTarget(ray);
+  if(!h){buzz(i,.1);vrToast('Nothing to take there – point the ray at a part, a tube coil or a tube end, or hold the controller against it');return}
   if(h.kind==='comp'||h.kind==='ctl'){const c=h.c,w=h.w||platePt(ray);
     if(VRHELD.has(c)||!w)return;
     // a part fastened to the plate is loosened while it is held and fastened again where it is put down
@@ -2381,7 +2392,12 @@ function vrDrop(i){const g=V3.grab[i];if(!g)return;delete V3.grab[i];
     else if(g.detached){const p=g.cur||endWorld(g.from);M.tubes.push({id:M.nid++,a:g.from,b:{x:p.x,y:p.y},col:g.col,...lenP})}
     else{undoS.pop()}
     if(g.tooFar)vrToast('The tube does not reach that far');updBtns();dirty=true}}
-function vrDropAll(){for(const k of Object.keys(V3.grab))vrDrop(+k)}
+V3.gs=[false,false];
+function gripOn(i){if(V3.gs[i])return;V3.gs[i]=true;vrGrab(V3.ctrls[i],i)}
+function gripOff(i){if(!V3.gs[i])return;V3.gs[i]=false;vrDrop(i)}
+function pollGrips(){(V3.ctrls||[]).forEach((c,i)=>{const s=c.userData.src,g=s&&s.gamepad,b=g&&g.buttons[1];if(!b)return;
+  if(b.pressed&&!V3.gs[i])gripOn(i);else if(!b.pressed&&V3.gs[i])gripOff(i)})}
+function vrDropAll(){V3.gs=[false,false];for(const k of Object.keys(V3.grab))vrDrop(+k)}
 // What happens on the way into VR is shown in the bar under the 3D view (a toast is gone too fast to read).
 function vrSay(t){const e=$('vrMsg');e.textContent=t;e.hidden=!t}
 async function enterVR(){if(!navigator.xr)return;let s=null;
@@ -2407,7 +2423,7 @@ function vrSetLift(v,save){V3.lift=Math.max(-1.5,Math.min(1.5,v));V3.rig.positio
 function vrAutoHeight(){const p=new V3.T.Vector3();V3.cam.getWorldPosition(p);const h=p.y;
   if(h>2.0||h<1.3)vrSetLift(V3.lift+(h-1.65),false);V3.autoDone=true}
 // thumbsticks: left walks, right turns in steps and raises/lowers the plate
-function vrSticks(dt){const s=V3.R.xr.getSession();if(!s)return;
+function vrSticks(dt){const s=V3.R.xr.getSession();if(!s)return;pollGrips();
   V3.vrT=(V3.vrT||0)+dt;if(!V3.autoDone&&V3.vrT>1.2)vrAutoHeight();
   for(const src of s.inputSources){const g=src.gamepad;if(!g)continue;
     // a thumbstick (Quest, Index) is axes 2/3; a touchpad (Vive wands) axes 0/1 - used only while pressed, as a touch alone drifts
