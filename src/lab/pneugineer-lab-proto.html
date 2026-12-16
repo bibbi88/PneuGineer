@@ -2169,14 +2169,13 @@ function build3D(T){
      // the profile's slots: a dark groove down each long face
      const L=Math.max(w,h,d),g=new T.Mesh(new T.BoxGeometry(w===L?L:.006,h===L?L:.006,d===L?L:.006),dark);g.position.set(x,y,z);
      if(w!==L)g.position.x+=w/2;else if(h!==L)g.position.y+=h/2;else g.position.z+=d/2;scene.add(g);return m};
+   const BT=BENCH.top;
    for(const sx of [-1,1]){const x=sx*(pw/2+A/2);
-     prof(A,top,A,x,top/2,zc);                                   // upright
-     prof(A,A,.72,x,.09,zc);                                      // foot
-     for(const dz of [-.33,.33]){const w=new T.Mesh(new T.CylinderGeometry(.035,.035,.03,18),dark);w.rotation.z=Math.PI/2;w.position.set(x,.035,zc+dz);scene.add(w);
-       const fork=new T.Mesh(new T.BoxGeometry(.035,.04,.04),alu);fork.position.set(x,.08,zc+dz);scene.add(fork)}}
+     prof(A,top-BT,A,x,(top+BT)/2,zc);                            // upright, standing on the bench
+     prof(A,A,.6,x,BT+A/2,zc)}                                     // foot
    prof(pw+2*A,A,A,0,top-A/2,zc);                                  // top crossbar
-   prof(pw,A,A,0,.32,zc);                                          // lower crossbar
-   prof(pw,.012,.05,0,PLATE_Z0-.006,zc+.005)}                      // ledge the plate rests on
+   prof(pw,.012,.05,0,PLATE_Z0-.006,zc+.005)                       // ledge the plate rests on
+   buildBench3D(T,mat,zc)}
   // the schematic, on a board beside the plate
   // the schematic, on a board mounted above the work plate, tipped a little forward to read
   const SBW=pw*.82,SBH=SBW*.5,sb=new T.Group();sb.position.set(0,ph/2+.06+.03+SBH/2,.02);sb.rotation.x=.14;P.add(sb);V3.schBoard=sb;const tm=mat(0xc2c8cf,{metalness:.65,roughness:.35});
@@ -2194,7 +2193,7 @@ function build3D(T){
   // desktop: orbit around the plate
   V3.orbit={yaw:0,pitch:-.1,dist:3.9,tx:.35,ty:P.position.y+.05,tz:P.position.z+.2};
   let od=null;
-  cv.addEventListener('pointerdown',e=>{const h=pick3D(rayFromMouse(e));if(h&&pressCtl(h,'m'))return;od={x:e.clientX,y:e.clientY,yaw:V3.orbit.yaw,pitch:V3.orbit.pitch};cv.setPointerCapture(e.pointerId)});
+  cv.addEventListener('pointerdown',e=>{if(V3.help){showHelp3D(false);return}const ui=uiHit(rayFromMouse(e));if(ui){uiAct(ui);return}const h=pick3D(rayFromMouse(e));if(h&&pressCtl(h,'m'))return;od={x:e.clientX,y:e.clientY,yaw:V3.orbit.yaw,pitch:V3.orbit.pitch};cv.setPointerCapture(e.pointerId)});
   cv.addEventListener('pointermove',e=>{if(!od){const h=pick3D(rayFromMouse(e));cv.style.cursor=h&&h.n?'pointer':'grab';return}
     V3.orbit.yaw=od.yaw-(e.clientX-od.x)*.005;V3.orbit.pitch=clamp(od.pitch-(e.clientY-od.y)*.004,-1.1,.6)});
   const up=()=>{od=null;releaseCtl('m')};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
@@ -2203,6 +2202,69 @@ function build3D(T){
   V3.ray=new T.Raycaster();
   buildLibrary3D();
 }
+// ---- the lab bench the plate stands on: black top with a wooden front edge, a light grey steel
+// frame with a shelf, and on the left a cabinet of blue drawers that stays inside the bench. The
+// drawers open with the trigger (or a click); a few spare bits lie in them, nothing needed.
+const BENCH={top:.74,w:1.62,d:.78};
+function buildBench3D(T,mat,zc){const g=new T.Group();V3.scene.add(g);V3.bench=g;V3.benchHits=[];V3.drawers=[];
+  const W=BENCH.w,D=BENCH.d,BT=BENCH.top,z0=zc,frame=mat(0xc9cdd1,{metalness:.4,roughness:.5}),grey=mat(0xbcc1c6,{metalness:.3,roughness:.55}),
+    blue=mat(0x2f62a6,{metalness:.25,roughness:.45}),alu=mat(0xd2d6db,{metalness:.7,roughness:.3}),dark=mat(0x26292d,{roughness:.8});
+  const box=(w,h,d,x,y,z,m,par)=>{const b=new T.Mesh(new T.BoxGeometry(w,h,d),m);b.position.set(x,y,z);(par||g).add(b);return b};
+  box(W,.028,D,0,BT-.014,z0,mat(0x1c1e21,{roughness:.6}));                       // top
+  box(W+.004,.03,.012,0,BT-.015,z0+D/2+.002,mat(0xd8b685,{roughness:.6}));         // wooden front edge
+  const L=.04,lx=W/2-.03,lz=D/2-.03;
+  for(const sx of [-1,1])for(const sz of [-1,1]){box(L,BT-.1,L,sx*lx,(BT-.03)/2+.04,z0+sz*lz,frame);
+    const w=new T.Mesh(new T.CylinderGeometry(.03,.03,.025,16),dark);w.rotation.z=Math.PI/2;w.position.set(sx*lx,.03,z0+sz*lz);g.add(w);
+    box(.03,.03,.04,sx*lx,.065,z0+sz*lz,alu)}
+  box(W-.04,.05,.03,0,BT-.055,z0+D/2-.03,frame);box(W-.04,.05,.03,0,BT-.055,z0-D/2+.03,frame);   // rails under the top
+  box(W-.04,.02,D-.04,0,.13,z0,grey);box(W-.04,.04,.03,0,.15,z0+D/2-.03,frame);                   // shelf
+  // the drawer cabinet, flush with the bench front
+  const cw=.52,cx=-W/2+.05+cw/2,ch=BT-.08-.16,cy=.16+ch/2,cd=D-.08,cz=z0-.01;
+  box(cw,ch,cd,cx,cy,cz,grey);const front=cz+cd/2;
+  const n=3,gap=.012,dh=(ch-.04-gap*(n-1))/n;
+  for(let k=0;k<n;k++){const y=cy+ch/2-.02-dh/2-k*(dh+gap),d=new T.Group();d.position.set(cx,y,front);d.userData={z0:front,open:false};g.add(d);V3.drawers.push(d);
+    const f=box(cw-.03,dh,.018,0,0,.009,blue,d);f.userData={drawer:k};V3.benchHits.push(f);
+    {const tm=mat(0x9aa0a7,{roughness:.6}),tw=cw-.06,td=cd-.04,th=dh-.03,tz=-td/2,yb=-dh/2+.012;     // an open tray: bottom, sides and back
+     box(tw,.006,td,0,yb,tz,mat(0x3a4048),d);for(const sx of [-1,1])box(.006,th,td,sx*(tw/2-.003),yb+th/2,tz,tm,d);box(tw,th,.006,0,yb+th/2,-td+.003,tm,d)}
+    const bar=new T.Mesh(new T.CylinderGeometry(.013,.013,cw-.04,20),alu);bar.rotation.z=Math.PI/2;bar.position.set(0,dh/2-.02,.03);d.add(bar);bar.userData={drawer:k};V3.benchHits.push(bar);
+    for(const sx of [-1,1])box(.02,.02,.02,sx*(cw/2-.04),dh/2-.02,.02,alu,d);
+    if(k<2){const tape=tapeLabel(k===0?'Martin dundundundun dundundundudum dundun':'',cw*.62,.022);tape.position.set(-.02,dh/2-.02,.0435);d.add(tape)}
+    if(k===0){const lb=label3D('laskurit',.08,.018,{bg:'#fff',fg:'#111'});lb.position.set(0,-.01,.0185);d.add(lb)}
+    // what lies in it: spare fittings, a silencer, a short coil of tube - nothing the plate needs
+    const zz=-(cd-.04)/2+.15,ft=mat(0x1f5fbf,{metalness:.3,roughness:.4}),bk=mat(0x1a1c1f,{roughness:.5});
+    for(let j=0;j<5+k;j++){const m=new T.Mesh(new T.CylinderGeometry(.007,.007,.022,10),j%2?ft:bk);m.rotation.set(Math.PI/2,0,j*.9);m.position.set(-.18+j*.06,-dh/2+.03,zz+.12-(j%3)*.05);d.add(m)}
+    const coil=new T.Mesh(new T.TorusGeometry(.06,.004,6,28),mat([0x2563eb,0x111111,0xe2b33a][k],{roughness:.5}));coil.rotation.x=Math.PI/2;coil.position.set(.12,-dh/2+.026,zz-.06);d.add(coil);
+    const sil=new T.Mesh(new T.CylinderGeometry(.009,.009,.03,12),mat(0xb8a37a,{metalness:.5,roughness:.4}));sil.rotation.z=Math.PI/2;sil.position.set(-.12,-dh/2+.03,zz-.1);d.add(sil);
+    if(k===2){const vb=box(.05,.03,.11,0,-dh/2+.035,zz-.08,mat(0xdfe6ee,{roughness:.5}),d);box(.03,.012,.08,0,.02,0,ft,vb)}}}
+// a strip of beige masking tape with a pencilled note, as on a real drawer
+function tapeLabel(text,w,h){const T=V3.T,{cv,tex}=canvasTex(1024,Math.round(1024*h/w)),g=cv.getContext('2d');
+  g.fillStyle='#e9d6ae';g.fillRect(0,0,cv.width,cv.height);g.fillStyle='rgba(255,255,255,.12)';g.fillRect(0,0,cv.width,cv.height*.35);
+  if(text){let fs=cv.height*.72;g.font=`italic ${fs}px "Segoe Print","Comic Sans MS","Bradley Hand",cursive`;while(g.measureText(text).width>cv.width*.94&&fs>8){fs-=2;g.font=`italic ${fs}px "Segoe Print","Comic Sans MS","Bradley Hand",cursive`}
+    g.fillStyle='#55585c';g.textBaseline='middle';g.fillText(text,cv.width*.03,cv.height*.55)}
+  tex.needsUpdate=true;const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map:tex,roughness:.85}));m.position.z=.0005;return m}
+// the signs above the library and the drawers: what a ray or a click on them does
+function uiHit(ray){const h=ray.intersectObjects([...(V3.lvlHits||[]),...(V3.benchHits||[])],false)[0];return h?h.object.userData:null}
+function uiAct(u){if(u.lvl){if(u.lvl!==M.level){setLevel(u.lvl);$('selLevel').value=M.level;dirty=true}return}
+  if(u.help){showHelp3D(!V3.help);return}
+  if(u.drawer!=null){const d=V3.drawers[u.drawer];d.userData.open=!d.userData.open}}
+const HELP3D=['VR help',
+  'Trigger (index finger)',
+  '   • on a button, switch or knob: work it',
+  '   • on a part, a tube coil or a tube end: take it – let go to put it down',
+  'Grip (middle finger): take and carry, as the trigger does',
+  'Library: take a part from its place – carry a part back to put it away',
+  '   (Medium and Hard: only in its own place)',
+  'Tube rack: take a coil and carry its end to a fitting',
+  'Blue knob on a part: fasten it to the plate or release it',
+  'Left stick: walk   ·   Right stick: turn (left/right), plate height (up/down)',
+  'Signs above the library: Easy / Medium / Hard   ·   Help',
+  'The drawers under the bench open with the trigger',
+  'Press any button to close this'];
+function showHelp3D(on){const T=V3.T;if(V3.help){V3.cam.remove(V3.help);V3.help.geometry.dispose();V3.help.material.map.dispose();V3.help.material.dispose();V3.help=null}if(!on)return;
+  const {cv,tex}=canvasTex(1400,1000),g=cv.getContext('2d');g.fillStyle='#1f2733';g.fillRect(0,0,1400,1000);g.fillStyle='#2563eb';g.fillRect(0,0,1400,110);
+  HELP3D.forEach((l,k)=>{g.fillStyle=k===0?'#fff':k===HELP3D.length-1?'#9fb3c8':'#f1f5f9';g.font=k===0?'bold 64px Arial':(/^ {3}/.test(l)?'38px Arial':'bold 40px Arial');g.textBaseline='middle';g.fillText(l.trim()===l?l:'      '+l.trim(),k===0?50:50,k===0?56:170+(k-1)*66)});
+  tex.needsUpdate=true;const m=new T.Mesh(new T.PlaneGeometry(.56,.4),new T.MeshBasicMaterial({map:tex,depthTest:false,transparent:true,opacity:.96}));
+  m.renderOrder=998;m.position.set(0,-.02,-.62);V3.cam.add(m);V3.help=m}
 // ---- the component library in 3D: a second aluminium plate on its own stand, left of the work
 // plate, with every part mounted in a place of its own and its schematic symbol below it (only the
 // task's kit, with what is left of it, in a task). A tube rack with a coil of each length beside
@@ -2224,13 +2286,13 @@ function symbolTex(t,mir,mesh){const svg=(labSymbol(t,mir)||'').replace(/<circle
   // drawn a few times a pixel or two apart: the thin schematic lines come out bolder and easier to read at a distance
   svgImage(svg.replace('<svg ',`<svg width="${W}" height="${H}" `),W,H,img=>{for(const [dx,dy] of [[0,0],[1.2,0],[0,1.2],[1.2,1.2]])g.drawImage(img,dx,dy,W,H);tex.needsUpdate=true});
   mesh.material=new V3.T.MeshBasicMaterial({map:tex});return H/W}
-function buildLibrary3D(){const T=V3.T;if(V3.lib){V3.scene.remove(V3.lib);V3.lib.traverse(m=>{if(m.geometry)m.geometry.dispose();if(m.material&&m.material.map&&m.material.map!==V3.plateTex)m.material.map.dispose()})}
-  V3.libSig=palSignature();V3.libHits=[];V3.rackHits=[];const lv=M.level||'easy',catOn=lv==='easy',nameOn=lv!=='hard';
+function buildLibrary3D(){const T=V3.T;if(V3.lib){V3.scene.remove(V3.lib);V3.lib.traverse(m=>{if(m.geometry)m.geometry.dispose();for(const q of [].concat(m.material||[]))if(q.map&&q.map!==V3.plateTex)q.map.dispose()})}
+  V3.libSig=palSignature();V3.libHits=[];V3.rackHits=[];V3.lvlHits=[];const lv=M.level||'easy',catOn=lv==='easy',nameOn=lv!=='hard';
   const mat=(c,o)=>new T.MeshStandardMaterial({color:c,roughness:.6,...o}),alu=mat(0xc2c8cf,{metalness:.6,roughness:.35}),dark=mat(0x2a2e33,{roughness:.7}),side=mat(0x8b939c,{metalness:.5,roughness:.45});
   const pw=(PLATE.w+28)*S3,ph=(PLATE.h+28)*S3,A=.04;
   // its own stand, left of the work plate and turned a little towards it
   const lib=new T.Group();lib.position.set(-(pw+2*A+.12)*Math.cos(.35)-0.0,0,V3.plate.position.z+(pw/2)*Math.sin(.35)+.05);lib.rotation.y=.35;V3.scene.add(lib);V3.lib=lib;
-  lib.position.x=-(pw/2+A)-(pw/2+A+.06)*Math.cos(.35);lib.position.z=V3.plate.position.z+(pw/2+A+.06)*Math.sin(.35);
+  lib.position.x=-(BENCH.w/2+.04)-(pw/2+A+.06)*Math.cos(.35);lib.position.z=V3.plate.position.z+(pw/2+A+.06)*Math.sin(.35);
   const cy=PLATE_Z0+ph/2,board=new T.Group();board.position.set(0,cy,0);lib.add(board);V3.libBoard=board;
   board.userData.touch={cx:0,cy:0,hw:pw/2+.02,hh:ph/2+.02,z0:-.04,z1:.14};
   const pm=new T.Mesh(new T.BoxGeometry(pw,ph,.025),[side,side,side,side,new T.MeshStandardMaterial({map:V3.plateTex,roughness:.5,metalness:.35}),side]);pm.position.z=-.0125;board.add(pm);
@@ -2240,6 +2302,11 @@ function buildLibrary3D(){const T=V3.T;if(V3.lib){V3.scene.remove(V3.lib);V3.lib
   prof(pw+2*A,A,A,0,top-A/2,zc);prof(pw,.012,.05,0,PLATE_Z0-.006,zc+.005);
   prof(pw,A,A,0,.32,zc);                                          // lower crossbar
   const head=label3D(catOn?'Component library':'Components',.34,.05);head.position.set(0,top+.045,zc);lib.add(head);
+  // the level, chosen with the trigger on one of three signs above the library
+  const lvT=label3D('Level',.09,.04,{bg:'#2a2e33',fg:'#fff'});lvT.position.set(-.215,top+.11,zc);lib.add(lvT);
+  ['easy','medium','hard'].forEach((l,k)=>{const on=l===lv,b=label3D(l[0].toUpperCase()+l.slice(1),.11,.045,{bg:on?'#16a34a':'#e5e7eb',fg:on?'#fff':'#1b1e22'});
+    b.position.set(-.1+k*.125,top+.11,zc+(on?.004:0));b.userData={lvl:l};lib.add(b);V3.lvlHits.push(b)});
+  const hb=label3D('? Help',.11,.045,{bg:'#2563eb',fg:'#fff'});hb.position.set(.29,top+.11,zc);hb.userData={help:true};lib.add(hb);V3.lvlHits.push(hb);
   // a place of its own for every part, in rows by category; the symbol below it
   const items=[];for(const [t,d] of Object.entries(DEFS)){if(M.task&&!(M.task.inv[t]>0))continue;const r=remaining(t);items.push({t,d,r});if(t==='roll')items.push({t,d,r,mir:true})}
   const cols=Math.min(8,Math.max(4,Math.ceil(Math.sqrt(items.length*1.7)))),rows=Math.ceil(items.length/cols),cw=PLATE.w/cols,chh=PLATE.h/rows;
@@ -2268,7 +2335,7 @@ function buildLibrary3D(){const T=V3.T;if(V3.lib){V3.scene.remove(V3.lib);V3.lib
   if(V3.rack){V3.scene.remove(V3.rack);V3.rack.traverse(m=>{if(m.geometry)m.geometry.dispose();if(m.material&&m.material.map)m.material.map.dispose()})}
   {const rack=new T.Group();V3.rack=rack;V3.scene.add(rack);
    const lens=M.task&&M.task.tubes?TUBE_LENS.filter(L=>M.task.tubes[L]):TUBE_LENS,cols=Object.keys(TUBECOL),cw=.15,RW=lens.length*cw+.16,rh=.17,y0=1.62,RH=y0+.12;
-   const a=-.35,ox=pw/2+A+.08;rack.userData.touch={cx:0,cy:RH/2,hw:RW/2+.02,hh:RH/2,z0:-.03,z1:.2};rack.rotation.y=a;rack.position.set(ox+RW/2*Math.cos(a),0,V3.plate.position.z-RW/2*Math.sin(a));
+   const a=-.35,ox=BENCH.w/2+.1;rack.userData.touch={cx:0,cy:RH/2,hw:RW/2+.02,hh:RH/2,z0:-.03,z1:.2};rack.rotation.y=a;rack.position.set(ox+RW/2*Math.cos(a),0,V3.plate.position.z-RW/2*Math.sin(a));
    for(const sx of [-1,1]){const x=sx*(RW/2);const up=new T.Mesh(new T.BoxGeometry(A,RH,A),alu);up.position.set(x,RH/2,0);rack.add(up);
      const ft=new T.Mesh(new T.BoxGeometry(A,A,.5),alu);ft.position.set(x,A/2,0);rack.add(ft)}
    const sign=label3D('Tubes',.16,.045);sign.position.set(0,RH+.04,0);rack.add(sign);
@@ -2306,7 +2373,9 @@ function touchRay(c){const T=V3.T,pos=new T.Vector3().setFromMatrixPosition(c.ma
 // a tube end. Let go of the trigger to put it down.
 V3.tg=[false,false];
 function vrPress(c,i){let h;try{h=vrTarget(ctrlRay(c))}catch(e){vrErr(e);return}
+  if(V3.help){showHelp3D(false);return}
   if(h&&h.kind==='ctl'){pressCtl(h,'c'+i);return}
+  if(h&&h.kind==='ui'){uiAct(h.o);buzz(i,.3);return}
   if(V3.grab[i])return;V3.tg[i]=true;V3.gN=(V3.gN||0)+1;try{vrGrab(c,i)}catch(e){vrErr(e)}}
 function vrRelease(i){releaseCtl('c'+i);if(V3.tg[i]){V3.tg[i]=false;if(!V3.gs[i])try{vrDrop(i)}catch(e){vrErr(e)}}}
 // ---- building in VR: the grip button (under the middle finger) takes hold of what the ray points
@@ -2328,8 +2397,8 @@ function vrTubeEndAt(w,r){let best=null,bd=r||24;
   return best}
 // what the ray points at, nearest first: something to operate (n), to take hold of, or nothing
 function vrTarget(ray){const cand=[];
-  const h1=ray.intersectObjects([...(V3.libHits||[]),...(V3.rackHits||[])],false)[0];
-  if(h1)cand.push({kind:h1.object.userData.lib?'lib':'coil',o:h1.object.userData,dist:h1.distance});
+  const h1=ray.intersectObjects([...(V3.libHits||[]),...(V3.lvlHits||[]),...(V3.benchHits||[]),...(V3.rackHits||[])],false)[0];
+  if(h1){const u=h1.object.userData;cand.push({kind:u.lvl||u.help||u.drawer!=null?'ui':u.lib?'lib':'coil',o:u,dist:h1.distance})}
   const w=platePt(ray);
   // a tube end or a free fitting only when the ray lands right on it, so pointing at a part's body takes the part
   if(onPlate3(w)){const te=vrTubeEndAt(w,22);
@@ -2354,6 +2423,8 @@ function makeGhost(t,over){const d=DEFS[t],c={id:-1,type:t,x:0,y:0,rot:0,label:'
   const o=d.cyl?makeCyl3D(c):makeComp3D(c);if(d.cyl)updCyl3D(o,c);else upd3D(o,c);if(o.tex)paintComp(o,c);o.g.visible=false;return {o,m:o.g,W,H,ex}}
 function dropGhost(g){if(g)disposeComp(g.o)}
 function vrGrab(ctl,i){if(V3.grab[i])return;const ray=ctrlRay(ctl),h=vrTarget(ray);
+  if(V3.help){showHelp3D(false);return}
+  if(h&&h.kind==='ui'){uiAct(h.o);buzz(i,.3);return}
   if(!h){buzz(i,.1);if(!V3.tg[i])vrToast('Nothing to take there – point the ray at a part, a tube coil or a tube end, or hold the controller against it');return}
   if(h.kind==='comp'||h.kind==='ctl'){const c=h.c,w=h.w||platePt(ray);
     if(VRHELD.has(c)||!w)return;
@@ -2421,7 +2492,7 @@ function vrDrop(i){const g=V3.grab[i];if(!g)return;delete V3.grab[i];
     else{undoS.pop()}
     if(g.tooFar)vrToast('The tube does not reach that far');updBtns();dirty=true}}
 V3.gs=[false,false];
-const LAB_BUILD='VR 7 (2026-12-16)'; // shown in the headset, to tell which version a cached browser runs
+const LAB_BUILD='v1'; // shown in the headset, to tell which version a cached browser runs
 function vrErr(e){console.error(e);vrToast('Error: '+(e&&e.message||e))}
 function gripOn(i){if(V3.gs[i])return;V3.gs[i]=true;V3.gN=(V3.gN||0)+1;try{vrGrab(V3.ctrls[i],i)}catch(e){vrErr(e)}}
 function gripOff(i){if(!V3.gs[i])return;V3.gs[i]=false;if(V3.tg[i])return;try{vrDrop(i)}catch(e){vrErr(e)}}
@@ -2450,10 +2521,10 @@ async function enterVR(){if(!navigator.xr)return;let s=null;
 function vrSavedLift(){try{const v=localStorage.getItem('pgl.vrLift');return v===null?null:+v||0}catch{return null}}
 // in VR you start this far back from the plate, and the room is this much higher than the floor
 // says, so the plate is at working height for a standing person
-const VRBACK=.85,VRUP=.15;
+const VRBACK=1.15,VRUP=.30;
 function vrSetLift(v,save){V3.lift=Math.max(-1.5,Math.min(1.5,v));V3.rig.position.y=V3.vrBase-V3.lift;
   try{if(save===null)localStorage.removeItem('pgl.vrLift');else if(save)localStorage.setItem('pgl.vrLift',V3.lift.toFixed(3))}catch{}}
-function vrAutoHeight(){const p=new V3.T.Vector3();V3.cam.getWorldPosition(p);const h=p.y;
+function vrAutoHeight(){const p=new V3.T.Vector3();V3.cam.getWorldPosition(p);const h=p.y-V3.rig.position.y-V3.lift;
   if(h>2.0||h<1.3)vrSetLift(V3.lift+(h-1.65),false);V3.autoDone=true}
 // thumbsticks: left walks, right turns in steps and raises/lowers the plate
 function vrSticks(dt){const s=V3.R.xr.getSession();if(!s)return;pollGrips();
@@ -2680,8 +2751,9 @@ function updCyl3D(o,c){const S=c.cfg.stroke,tip=cylTip(c),cb=tip-CAM.len,x0=S+11
 function frame3D(t,xf){const now=performance.now();if(V3.R.xr.isPresenting){const q=V3.rafQ;V3.rafQ=[];if(q)for(const f of q)f();tick();vrSticks(Math.min(.05,(now-(V3.lt||now))/1000))}V3.lt=now;
   if(!V3.R.xr.isPresenting){const o=V3.orbit,cam=V3.cam;cam.position.set(o.tx+o.dist*Math.sin(o.yaw)*Math.cos(o.pitch),o.ty-o.dist*Math.sin(o.pitch),o.tz+o.dist*Math.cos(o.yaw)*Math.cos(o.pitch));cam.lookAt(o.tx,o.ty,o.tz)}
   else V3.ctrls.forEach((c,i)=>{if(V3.grab[i]){try{vrHold(i)}catch(e){vrErr(e);delete V3.grab[i]}const w=platePt(ctrlRay(c));c.userData.ray.scale.z=w?w.dist:2.5;c.userData.ray.material.color.set(0xffa23a);return}
-    const h=vrTarget(ctrlRay(c));c.userData.ray.scale.z=h?h.dist:2.5;c.userData.ray.material.color.set(!h?0xffd84a:h.kind==='ctl'?0x4ade80:0x5ec8ff)})
+    const h=vrTarget(ctrlRay(c));c.userData.ray.scale.z=h?h.dist:2.5;c.userData.ray.material.color.set(!h?0xffd84a:h.kind==='ctl'||h.kind==='ui'?0x4ade80:0x5ec8ff)})
   if(V3.libSig!==palSignature())buildLibrary3D();
+  for(const d of V3.drawers||[]){const z=d.userData.open?.3:0;if(Math.abs(d.position.z-d.userData.z0-z)>1e-4)d.position.z+=(d.userData.z0+z-d.position.z)*.18}
   sync3D(now);V3.R.render(V3.scene,V3.cam)}
 $('b3d').onclick=toggle3D;$('bVR').onclick=enterVR;
 
