@@ -235,7 +235,7 @@ html.light .sw.on{outline-color:#111}
 <div id="retZone"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M5 6l1 14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-14"/><path d="M10 11v6M14 11v6"/></svg><b>Back to the library</b><span>Drop the component here to put it away.<br>Its tubes stay on the plate.</span></div>
 <div class="gut" id="gutL" title="Drag to resize – double-click to reset"></div><div class="gut" id="gutR" title="Drag to resize – double-click to reset"></div>
 <main id="stage">
-  <div id="vrBar" hidden><button class="tb" id="bVR" hidden>🥽 Enter VR</button><span id="vrMsg" hidden></span><span id="vrNo">No VR headset found. Quest: open this page in the headset’s browser. PC headsets (Vive, Index…): start SteamVR, set it as the OpenXR runtime, then restart the browser.</span></div>
+  <div id="vrBar" hidden><button class="tb" id="bVR" hidden>🥽 Enter VR</button><button class="tb" id="bAR" hidden title="Mixed reality: the bench and boards in your own room, seen through the headset’s cameras">🏠 Enter AR</button><span id="vrMsg" hidden></span><span id="vrNo">No VR headset found. Quest: open this page in the headset’s browser. PC headsets (Vive, Index…): start SteamVR, set it as the OpenXR runtime, then restart the browser.</span></div>
   <svg id="svg" xmlns="http://www.w3.org/2000/svg">
     <defs id="defs"></defs>
     <g id="gPlate"></g><g id="gComps"></g><g id="gTubes"></g><g id="gFx"></g><g id="gTemp"></g>
@@ -2201,7 +2201,8 @@ async function open3D(){const T=await loadThree();
   V3.on=true;$('schPop').hidden=true; // the schematic hangs above the plate in 3D
   $('svg').style.visibility='hidden';V3.cv.hidden=false;$('vrBar').hidden=false;setIB($('b3d'),'flat','2D');
   resize3D();V3.R.setAnimationLoop(frame3D);
-  if(navigator.xr&&navigator.xr.isSessionSupported)navigator.xr.isSessionSupported('immersive-vr').then(ok=>{$('bVR').hidden=!ok;$('vrNo').hidden=ok}).catch(()=>{});
+  if(navigator.xr&&navigator.xr.isSessionSupported){const q=m=>navigator.xr.isSessionSupported(m).catch(()=>false);
+    Promise.all([q('immersive-vr'),q('immersive-ar')]).then(([vr,ar])=>{$('bVR').hidden=!vr;$('bAR').hidden=!ar;$('vrNo').hidden=vr||ar})}
   toast('3D view – drag to look around, wheel to zoom, click buttons and switches. In VR you can build too: grip to take and place, trigger to operate.',4200)}
 function close3D(){if(V3.R&&V3.R.xr.isPresenting)return;V3.on=false;V3.cv.hidden=true;$('vrBar').hidden=true;$('svg').style.visibility='';setIB($('b3d'),'cube','3D / VR');V3.R.setAnimationLoop(null);releaseAll3D()}
 function build3D(T){
@@ -2212,8 +2213,8 @@ function build3D(T){
   scene.add(new T.HemisphereLight(0xffffff,0x4a525c,1.5));const sun=new T.DirectionalLight(0xffffff,1.7);sun.position.set(1.2,3,2.4);scene.add(sun);
   const mat=(c,o)=>new T.MeshStandardMaterial({color:c,roughness:.75,metalness:0,...o});
   // room
-  const floor=new T.Mesh(new T.PlaneGeometry(14,14),mat(0x70777f));floor.rotation.x=-Math.PI/2;scene.add(floor);
-  const wall=(w,h,x,z,ry)=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),mat(0xd5d9de));m.position.set(x,h/2,z);m.rotation.y=ry;scene.add(m)};
+  const floor=new T.Mesh(new T.PlaneGeometry(14,14),mat(0x70777f));floor.rotation.x=-Math.PI/2;scene.add(floor);V3.room=[floor];
+  const wall=(w,h,x,z,ry)=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),mat(0xd5d9de));m.position.set(x,h/2,z);m.rotation.y=ry;scene.add(m);V3.room.push(m)};
   wall(14,3.2,0,-3.2,0);wall(14,3.2,-5,0,Math.PI/2);wall(14,3.2,5,0,-Math.PI/2);wall(14,3.2,0,5,Math.PI);
   // the plate, held in an aluminium profile stand on castors
   const P=new T.Group();P.position.set(0,PLATE_Z0+PLATE.h*S3/2,-.3);scene.add(P);V3.plate=P;
@@ -2559,29 +2560,34 @@ function pollGrips(){(V3.ctrls||[]).forEach((c,i)=>{const s=c.userData.src,g=s&&
 function vrDropAll(){V3.gs=[false,false];for(const k of Object.keys(V3.grab))vrDrop(+k)}
 // What happens on the way into VR is shown in the bar under the 3D view (a toast is gone too fast to read).
 function vrSay(t){const e=$('vrMsg');e.textContent=t;e.hidden=!t}
-async function enterVR(){if(!navigator.xr)return;let s=null;
+// AR (mixed reality, e.g. Quest 3): the same session, but the headset's cameras show your own room -
+// the lab room is left out and the bench stands on your real floor, a step in front of you.
+function setAR(on){V3.ar=on;for(const m of V3.room||[])m.visible=!on;V3.scene.background=on?null:new V3.T.Color(0xb8c0c9);V3.R.setClearAlpha(on?0:1)}
+async function enterVR(ar){if(!navigator.xr)return;let s=null;const XR=ar?'AR':'VR';
   V3.vrErr=false;try{vrSay('Asking for the headset…');
-    s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});
-    vrSay('Starting – put on the headset');
-    s.addEventListener('end',()=>{vrDropAll();releaseAll3D();V3.rig.position.set(0,0,0);V3.rig.rotation.set(0,0,0);resize3D();if(!V3.vrErr)vrSay('VR ended')});
+    s=await navigator.xr.requestSession(ar?'immersive-ar':'immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});
+    vrSay('Starting – put on the headset');setAR(!!ar);
+    s.addEventListener('end',()=>{vrDropAll();releaseAll3D();showHelp3D(false);setAR(false);V3.rig.position.set(0,0,0);V3.rig.rotation.set(0,0,0);resize3D();if(!V3.vrErr)vrSay(XR+' ended')});
     // the floor as the reference if the headset gives it, otherwise where the head is (then lifted to standing height)
     let floor=true;try{await s.requestReferenceSpace('local-floor')}catch{floor=false}
     vrSay('Connecting the 3D view to the headset…');
     V3.R.xr.setReferenceSpaceType(floor?'local-floor':'local');await V3.R.xr.setSession(s);
-    V3.vrBase=(floor?0:1.6)-VRUP;V3.lift=vrSavedLift();V3.vrT=0;V3.autoDone=V3.lift!==null;if(V3.lift===null)V3.lift=0;
+    // in AR the floor is the real one: no lift for the virtual room, and no guessing at the height
+    V3.vrBase=(floor?0:1.6)-(ar?0:VRUP);V3.lift=vrSavedLift();V3.vrT=0;V3.autoDone=V3.lift!==null||!!ar;if(V3.lift===null)V3.lift=0;
     V3.rig.position.set(0,V3.vrBase-V3.lift,VRBACK);V3.rig.rotation.set(0,0,0);V3.cam.position.set(0,0,0);V3.cam.rotation.set(0,0,0);
-    vrSay('In VR · '+LAB_BUILD+(floor?'':' (no floor height from the headset – standing height assumed)')+' · trigger or grip: take and place parts and tubes; trigger on a button or knob works it · right stick up/down: plate height')
+    vrSay('In '+XR+' · '+LAB_BUILD+(floor?'':' (no floor height from the headset – standing height assumed)')+' · trigger or grip: take and place parts and tubes; trigger on a button or knob works it · right stick up/down: plate height')
     setTimeout(()=>vrToast('Trigger or grip: take and place parts and tubes · Trigger on a button or knob: work it'),1500)}
-  catch(e){console.error(e);V3.vrErr=true;vrSay('VR could not start: '+(e&&(e.name?e.name+' – ':'')+(e.message||e)));try{if(s)await s.end()}catch{}}}
+  catch(e){console.error(e);V3.vrErr=true;setAR(false);vrSay(XR+' could not start: '+(e&&(e.name?e.name+' – ':'')+(e.message||e)));try{if(s)await s.end()}catch{}}}
 // Height: the world is lifted by V3.lift metres (the rig lowered). A headset whose floor is set wrong
 // puts the plate at the wrong height, so a standing head that comes out implausibly high or low is
 // moved to 1.65 m once; the right stick up/down then fine-tunes in 5 cm steps (kept for this browser).
-function vrSavedLift(){try{const v=localStorage.getItem('pgl.vrLift');return v===null?null:+v||0}catch{return null}}
+const liftKey=()=>V3.ar?'pgl.arLift':'pgl.vrLift';
+function vrSavedLift(){try{const v=localStorage.getItem(liftKey());return v===null?null:+v||0}catch{return null}}
 // in VR you start this far back from the plate, and the room is this much higher than the floor
 // says, so the plate is at working height for a standing person
 const VRBACK=1.15,VRUP=.30;
 function vrSetLift(v,save){V3.lift=Math.max(-1.5,Math.min(1.5,v));V3.rig.position.y=V3.vrBase-V3.lift;
-  try{if(save===null)localStorage.removeItem('pgl.vrLift');else if(save)localStorage.setItem('pgl.vrLift',V3.lift.toFixed(3))}catch{}}
+  try{if(save===null)localStorage.removeItem(liftKey());else if(save)localStorage.setItem(liftKey(),V3.lift.toFixed(3))}catch{}}
 function vrAutoHeight(){const p=new V3.T.Vector3();V3.cam.getWorldPosition(p);const h=p.y-V3.rig.position.y-V3.lift;
   if(h>2.0||h<1.3)vrSetLift(V3.lift+(h-1.65),false);V3.autoDone=true}
 // thumbsticks: left walks, right turns in steps and raises/lowers the plate
@@ -2813,7 +2819,7 @@ function frame3D(t,xf){const now=performance.now();if(V3.R.xr.isPresenting){cons
   if(V3.libSig!==palSignature())buildLibrary3D();
   for(const d of V3.drawers||[]){const z=d.userData.open?.3:0;if(Math.abs(d.position.z-d.userData.z0-z)>1e-4)d.position.z+=(d.userData.z0+z-d.position.z)*.18}
   sync3D(now);V3.R.render(V3.scene,V3.cam)}
-$('b3d').onclick=toggle3D;$('bVR').onclick=enterVR;
+$('b3d').onclick=toggle3D;$('bVR').onclick=()=>enterVR(false);$('bAR').onclick=()=>enterVR(true);
 
 drawPlate();buildPalette();
 let restored=false;
