@@ -605,7 +605,7 @@ cnt:{lockAt:[181,141],name:'Pneumatic counter',cat:'Flow & logic',pre:'V',dims:(
     +D.txt(89,84,'preset '+p,8.5,'#c9ced5','middle',600)
     +`<circle cx="150" cy="58" r="4" fill="${c.st.s&&!HIDEPOS()?'#43e07a':'#1f3a29'}" stroke="#000"/>`
     +`<g data-ctl="rst" style="cursor:pointer"><circle cx="89" cy="104" r="9" fill="url(#gRed)" stroke="#000"/>`+D.txt(89,107,'R',7,'#fff')+`</g>`},
-  ctl(c,n,down){if(n==='rst'&&down){c.st.n=0;c.st.s=0}},
+  ctl(c,n,down){if(n==='rst'){c.st.rp=down;if(down){c.st.n=0;c.st.s=0}}},
   wheel(c,n,dy){c.cfg.preset=clamp(Math.round(c.cfg.preset-Math.sign(dy)),1,20);return true}},
 flow:{lockAt:[120,86],name:'Flow meter',cat:'Supply',pre:'0Z',dims:()=>[130,96],cfg:{},init:()=>({q:0,tot:0}),...tagAt(6,90),
   ports:()=>[P_('1',20,62,'l','fit','1',{lc:'#222',lo:-10}),P_('2',110,62,'r','fit','2',{lc:'#222',lo:-10})],
@@ -2325,9 +2325,11 @@ function makeGhost(t,over){const T=V3.T,d=DEFS[t],c={type:t,cfg:{...JSON.parse(J
 function dropGhost(g){if(!g)return;V3.plate.remove(g.m);g.m.geometry.dispose();if(g.m.material.map)g.m.material.map.dispose();g.m.material.dispose()}
 function vrGrab(ctl,i){if(V3.grab[i])return;const ray=ctrlRay(ctl),h=vrTarget(ray);if(!h){buzz(i,.1);return}
   if(h.kind==='comp'||h.kind==='ctl'){const c=h.c,w=h.w||platePt(ray);
-    if(c.locked){vrToast('Fastened to the plate – press its blue knob with the trigger to release it');buzz(i,.15);return}
     if(VRHELD.has(c)||!w)return;
-    V3.grab[i]={kind:'comp',c,ox:w.x-c.x,oy:w.y-c.y,snap:snapshot(),moved:false};VRHELD.add(c);if(c.fall||c.tilt){delete c.fall;c.tilt=0}select({c:c.id});buzz(i,.5);return}
+    // a part fastened to the plate is loosened while it is held and fastened again where it is put down
+    // (its blue knob is too small to hit reliably with a ray)
+    const snap=snapshot(),relock=!!c.locked;c.locked=false;
+    V3.grab[i]={kind:'comp',c,ox:w.x-c.x,oy:w.y-c.y,snap,moved:false,relock};VRHELD.add(c);if(c.fall||c.tilt){delete c.fall;c.tilt=0}select({c:c.id});buzz(i,.5);return}
   if(h.kind==='lib'){const {t,over}=h.o.lib;if(remaining(t)===0){vrToast('No more of those in the kit – put one back first');buzz(i,.15);return}
     V3.grab[i]={kind:'lib',t,over,ghost:makeGhost(t,over)};buzz(i,.5);return}
   if(h.kind==='coil'){const {len,col}=h.o.tube;if(tubesLeft(len)===0){vrToast(`No more ${len} mm tubes in the kit`);buzz(i,.15);return}
@@ -2361,7 +2363,7 @@ function vrTubePreview(g){const T=V3.T;if(g.prev){V3.plate.remove(g.prev);g.prev
   const L=Math.hypot(B.x-o.x,B.y-o.y)*S3,pts=[0,.25,.5,.75,1].map(k=>pl3(o.x+(B.x-o.x)*k,o.y+(B.y-o.y)*k,FACE+.006+Math.min(.04,L*.08)*Math.sin(Math.PI*k)));
   g.prev=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),24,.0028,7,false),mat);V3.plate.add(g.prev)}
 function vrDrop(i){const g=V3.grab[i];if(!g)return;delete V3.grab[i];
-  if(g.kind==='comp'){const c=g.c;VRHELD.delete(c);
+  if(g.kind==='comp'){const c=g.c;VRHELD.delete(c);if(g.relock&&!g.ret)c.locked=true;
     if(g.ret){Object.assign(c,JSON.parse(g.snap).comps.find(q=>q.id===c.id)||{});undoS.push(g.snap);redoS=[];updBtns();removeComp(c);select(null);dirty=true;buzz(i,.4);return}
     if(g.moved){if(c.type==='roll')glideToCam(c);undoS.push(g.snap);redoS=[];updBtns();dirty=true;buzz(i,.3);
       if(M.level!=='easy'&&!c.locked&&!V3.toldLock){V3.toldLock=true;vrToast('Fasten it: press the blue knob with the trigger')}}
@@ -2502,7 +2504,8 @@ function extras3D(c,o,g,X,Y){const T=V3.T,M3=V3.mat3,ty=c.type;
       const cs=new T.Mesh(new T.CylinderGeometry(R,R*1.03,.008,48));cs.rotation.x=Math.PI/2;cs.position.set(X(cx),Y(cy),z+.004);skin(cs,o);cs.userData.cid=c.id;g.add(cs);o.picks.push(cs);
       const ring=new T.Mesh(new T.TorusGeometry(R-1.5*S3,1.8*S3,10,48),M3.nut);ring.position.set(X(cx),Y(cy),z+.008);g.add(ring);
       const dome=new T.Mesh(new T.SphereGeometry(R*2.2,40,10,0,Math.PI*2,0,Math.asin(.42)),M3.glass);dome.rotation.x=Math.PI/2;dome.position.set(X(cx),Y(cy),z+.008-R*2.2*Math.cos(Math.asin(.42)));g.add(dome)}
-    if(k==='screw'){const [,sx,sy]=q,z=topAt(sx,sy),hd=new T.Mesh(new T.SphereGeometry(4.6*S3,16,8,0,Math.PI*2,0,Math.PI/2));hd.rotation.x=Math.PI/2;hd.scale.y=.4;hd.position.set(X(sx),Y(sy),z);skin(hd,o);g.add(hd)}}
+    if(k==='screw'){const [,sx,sy]=q,tg=DEFS[ty].tag;if(tg&&c.label&&sx>=tg[0]-5&&sx<=tg[0]+c.label.length*6.4+15&&sy>=tg[1]-16&&sy<=tg[1]+7)continue; // hidden under the label
+      const z=topAt(sx,sy),hd=new T.Mesh(new T.SphereGeometry(4.6*S3,16,8,0,Math.PI*2,0,Math.PI/2));hd.rotation.x=Math.PI/2;hd.scale.y=.4;hd.position.set(X(sx),Y(sy),z);skin(hd,o);g.add(hd)}}
   if(ty==='supply'){const bowl=new T.Mesh(roundedBox3D(40*S3,44*S3,.016,14*S3,.003),M3.glass);bowl.position.set(X(51),Y(182),FACE+.003);g.add(bowl);
     const cup=new T.Mesh(roundedBox3D(26*S3,9*S3,.008,4*S3,.0015),new T.MeshStandardMaterial({color:0x9db4c4,roughness:.4}));cup.position.set(X(51),Y(194.5),FACE+.0015);g.add(cup);
     const pipe=new T.Mesh(new T.CylinderGeometry(4.5*S3,4.5*S3,58*S3,16),M3.foot);pipe.position.set(X(50),Y(-9),FACE+.0045);g.add(pipe)}
@@ -2520,6 +2523,29 @@ function extras3D(c,o,g,X,Y){const T=V3.T,M3=V3.mat3,ty=c.type;
     const grip=new T.Mesh(roundedBox3D(10*S3,48*S3,.009,5*S3,.0012),new T.MeshStandardMaterial({color:0x26292e,roughness:.45}));grip.position.z=.004+.0012;knob.add(grip);
     const mark=new T.Mesh(new T.BoxGeometry(3*S3,12*S3,.0004),new T.MeshBasicMaterial({color:0xffffff}));mark.position.set(0,16*S3,.0132);knob.add(mark);
     o.turn={m:knob,key:'on',on:-Math.PI/4,off:Math.PI/4}}
+  const led=(x,y,on)=>{const m=new T.Mesh(new T.SphereGeometry(4*S3,16,8,0,Math.PI*2,0,Math.PI/2),new T.MeshStandardMaterial({color:0x1f3a29,roughness:.3,emissive:0x000000}));
+    m.rotation.x=Math.PI/2;m.scale.y=.7;m.position.set(X(x),Y(y),topAt(x,y));g.add(m);(o.leds=o.leds||[]).push({m,on});return m};
+  if(ty==='td'){const z0=FACE;
+    // the air reservoir: an aluminium tank with a window showing how full it is, on a short neck to the valve
+    const neck=new T.Mesh(new T.BoxGeometry(14*S3,12*S3,.008),M3.body);neck.position.set(X(134),Y(64),z0+.004);g.add(neck);
+    const tank=new T.Mesh(new T.CylinderGeometry(20*S3,20*S3,.018,40));tank.rotation.x=Math.PI/2;tank.position.set(X(152),Y(64),z0+.009);skin(tank,o);tank.userData.cid=c.id;g.add(tank);o.picks.push(tank);
+    const rim=new T.Mesh(new T.TorusGeometry(14*S3,1.4*S3,8,40),M3.foot);rim.position.set(X(152),Y(64),z0+.018);g.add(rim);
+    const win=new T.Mesh(new T.CylinderGeometry(13.5*S3,13.5*S3,.0006,40),M3.glass);win.rotation.x=Math.PI/2;win.position.set(X(152),Y(64),z0+.0185);g.add(win);
+    for(const a of [0,1,2,3]){const b=new T.Mesh(new T.CylinderGeometry(2*S3,2*S3,.0012,6),M3.nut);b.rotation.x=Math.PI/2;b.position.set(X(152+Math.cos(a*Math.PI/2+Math.PI/4)*17),Y(64+Math.sin(a*Math.PI/2+Math.PI/4)*17),z0+.0186);g.add(b)}
+    led(112,50,()=>!!c.st.s&&!HIDEPOS())}
+  if(ty==='seq')led(112,50,()=>!!c.st.s&&!HIDEPOS());
+  if(ty==='cnt'){const zb=topAt(89,57);
+    // the display: a raised black frame with the two number drums behind glass
+    const fr=new T.Mesh(roundedBox3D(64*S3,32*S3,.004,4*S3,.0008),M3.foot);fr.position.set(X(89),Y(57),zb+.0008);g.add(fr);
+    const disp=new T.Mesh(new T.BoxGeometry(58*S3,26*S3,.0042));disp.position.set(X(89),Y(57),zb+.0021);skin(disp,o);g.add(disp);
+    for(const i of [0,1]){const dr=new T.Mesh(new T.CylinderGeometry(10*S3,10*S3,22*S3,24));dr.rotation.z=Math.PI/2;dr.scale.set(1,1,.35);dr.position.set(X(75+i*25),Y(57),zb+.004);skin(dr,o);g.add(dr)}
+    const gl=new T.Mesh(new T.BoxGeometry(58*S3,26*S3,.0008),M3.glass);gl.position.set(X(89),Y(57),zb+.0058);g.add(gl);
+    // the reset button: red, in a black collar, goes down when pressed
+    const col=new T.Mesh(new T.CylinderGeometry(12*S3,12*S3,.003,28),M3.foot);col.rotation.x=Math.PI/2;col.position.set(X(89),Y(104),zb+.0015);g.add(col);
+    const rb=new T.Mesh(new T.CylinderGeometry(9*S3,9*S3,.006,28));rb.rotation.x=Math.PI/2;rb.position.set(X(89),Y(104),zb+.006);skin(rb,o);rb.userData.cid=c.id;g.add(rb);o.picks.push(rb);
+    o.press={m:rb,z0:zb+.006,dz:-.003,key:'rp'};
+    led(150,58,()=>!!c.st.s&&!HIDEPOS())}
+  if(ty==='flow'){const zb=topAt(65,42);const gl=new T.Mesh(new T.BoxGeometry(58*S3,30*S3,.0008),M3.glass);gl.position.set(X(65),Y(42),zb+.0006);g.add(gl)}
   if(ty==='pb52'){const knob=new T.Mesh(new T.SphereGeometry(1,24,16),col());knob.scale.set(9*S3,21*S3,.007);knob.position.set(X(10),Y(75),FACE+.009);g.add(knob);
     o.press={m:knob,x0:X(10),dx:8*S3,key:'pr'}}
   if(ty==='roll'){const [px0,py]=LEVER.pivot,mir=!!c.cfg.mir,px=mir?ROLL_W-px0:px0,z=FACE+.006;
@@ -2529,7 +2555,7 @@ function extras3D(c,o,g,X,Y){const T=V3.T,M3=V3.mat3,ty=c.type;
     const wheel=new T.Mesh(new T.CylinderGeometry(ROLL_R*S3,ROLL_R*S3,.012,28),new T.MeshStandardMaterial({color:0x202226,roughness:.6}));wheel.rotation.x=Math.PI/2;wheel.position.set(LEVER.len*S3,0,-.004);piv.add(wheel);
     const hub=new T.Mesh(new T.CylinderGeometry(3.2*S3,3.2*S3,.0125,12),M3.nut);hub.rotation.x=Math.PI/2;hub.position.copy(wheel.position);piv.add(hub);
     o.lever={piv,mir}}}
-function upd3D(o,c){if(o.press){const on=!!c.st[o.press.key],P=o.press;if(P.z0!=null)P.m.position.z=P.z0+(on?P.dz:0);if(P.x0!=null)P.m.position.x=P.x0+(on?P.dx:0)}
+function upd3D(o,c){if(o.leds)for(const L of o.leds){const on=L.on();if(on!==L.was){L.was=on;L.m.material.color.set(on?0x43e07a:0x1f3a29);L.m.material.emissive.set(on?0x1d8a40:0x000000)}}if(o.press){const on=!!c.st[o.press.key],P=o.press;if(P.z0!=null)P.m.position.z=P.z0+(on?P.dz:0);if(P.x0!=null)P.m.position.x=P.x0+(on?P.dx:0)}
   if(o.turn)o.turn.m.rotation.z=c.st[o.turn.key]?o.turn.on:o.turn.off;
   if(o.lever){const A=(c.st.act?LEVER.act:LEVER.rest)*Math.PI/180;o.lever.piv.rotation.z=o.lever.mir?Math.PI-A:A}}
 function mats3(){const T=V3.T;if(!V3.mat3)V3.mat3={body:new T.MeshStandardMaterial({color:0xa9b0b8,roughness:.45,metalness:.45}),foot:new T.MeshStandardMaterial({color:0x2a2e33,roughness:.7}),
