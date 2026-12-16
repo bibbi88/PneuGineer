@@ -395,8 +395,9 @@ function portsSvg(c){
        +\`<circle cx="\${FIT}" cy="0" r="11" fill="transparent" data-port="\${p.k}" style="cursor:crosshair"/></g>\`;
     }
     if(p.lab){const [dx,dy]=DIRS[p.d];
-      if(NOFIT){const col=p.lc||'#fff',halo=/^#(fff|ffffff)$/i.test(col)?'#000':'#fff',lo=(p.lo||9); // the 3D view: easier to read in a headset
-        s+=\`<text x="\${p.x-dx*lo}" y="\${p.y-dy*lo+4.3}" font-size="12.5" font-weight="800" fill="\${col}" stroke="\${halo}" stroke-width="2.6" paint-order="stroke" stroke-linejoin="round" text-anchor="middle" font-family="system-ui,Segoe UI,Arial">\${esc(p.lab)}</text>\`}
+      if(NOFIT){const col=p.lc||'#fff',halo=/^#(fff|ffffff)$/i.test(col)?'#000':'#fff',lo=p.lo<0?14:Math.max(p.lo||9,9)+3, // the 3D view: big enough to read in a headset; labels drawn outside sit inside instead, as the fittings stick out over them
+          sx=p.lo<0&&!dx&&p.lab.length>2?-8:0; // a long one ('Y 10') beside a port at the bottom edge leans left, clear of what is next to it
+        s+=\`<text x="\${p.x-dx*lo+sx}" y="\${p.y-dy*lo+5.6}" font-size="16" font-weight="800" fill="\${col}" stroke="\${halo}" stroke-width="2.6" paint-order="stroke" stroke-linejoin="round" text-anchor="middle" font-family="system-ui,Segoe UI,Arial">\${esc(p.lab)}</text>\`}
       else s+=D.txt(p.x-dx*(p.lo||9),p.y-dy*(p.lo||9)+3.2,p.lab,9,p.lc||'#fff')}
   }
   return s;
@@ -494,7 +495,7 @@ v32p:{lockAt:[9,123],name:'3/2 valve, air pilot',cat:'Valves',pre:'V',dims:()=>[
   links:c=>valve32Links(c.st.s,c.cfg.no),inspect:[NOopt],
   update(c,x){c.st.s=x.P('12')>TH?1:0},
   draw(c){return D.base(160,132)+D.screws(160,132)+D.alu(20,46,28,38)+D.alu(124,48,22,34)+D.spring(126,56,18,18)
-    +D.body(45,30,80,70)+D.spool(57,54,56,18,c.st.s)+D.txt(NOFIT?64:85,49,c.cfg.no?'3/2 NO':'3/2 NC',8.5,'#c9ced5','middle',700)}},
+    +D.body(45,30,80,70)+D.spool(57,54,56,18,c.st.s)+D.txt(NOFIT?60:85,49,c.cfg.no?'3/2 NO':'3/2 NC',8.5,'#c9ced5','middle',700)}},
 btn:{lockAt:[10,132],name:'3/2 valve, push button',cat:'Signal inputs',pre:'S',dims:()=>[120,142],cfg:{no:false,col:'green'},init:()=>({pr:false}),...tagAt(8,10),
   ports:()=>[P_('2',60,28,'u'),P_('1',46,112,'d'),P_('3',78,112,'d','sil')],
   links:c=>valve32Links(c.st.pr,c.cfg.no),
@@ -559,7 +560,7 @@ td:{lockAt:[169,125],name:'Time delay valve',cat:'Flow & logic',pre:'V',dims:()=
     +\`<circle cx="112" cy="50" r="4" fill="\${c.st.s&&!HIDEPOS()?'#43e07a':'#1f3a29'}" stroke="#000"/>\`
     +\`<rect x="128" y="58" width="12" height="12" fill="url(#gAluD)"/><circle cx="152" cy="64" r="20" fill="url(#gAluD)" stroke="#6b727b"/>\`
     +\`<circle cx="152" cy="64" r="13" fill="#111"/><path d="M152 64 L152 51 A13 13 0 \${pr>.5?1:0} 1 \${152+Math.sin(pr*2*Math.PI)*13} \${64-Math.cos(pr*2*Math.PI)*13} Z" fill="#f08a24" opacity="\${pr>.01?.9:0}"/>\`
-    +D.txt(110,92,c.cfg.open+' %',8,'#c9ced5')},
+    +D.txt(NOFIT?118:110,92,c.cfg.open+' %',8,'#c9ced5')},
   ctl(c,n,down){if(n==='knob'&&down){const v=[100,50,20,10,5];const i=v.findIndex(q=>q<c.cfg.open);c.cfg.open=i<0?100:v[i];return 'cfg'}},
   wheel(c,n,dy){c.cfg.open=clamp(Math.round(c.cfg.open-Math.sign(dy)*2),2,100);return true}},
 seq:{lockAt:[169,125],name:'Pressure sequence valve',cat:'Flow & logic',pre:'V',dims:()=>[178,134],cfg:{p:4},init:()=>({s:0}),...tagAt(8,128),
@@ -584,7 +585,7 @@ v53:{lockAt:[9,141],name:'5/3 valve, closed centre, air pilot',cat:'Valves',pre:
       :\`<rect x="\${x0}" y="64" width="\${w}" height="22" rx="3" fill="#0d0f12" stroke="#000"/><rect x="\${x0+2+off*cw}" y="66" width="\${cw-4}" height="18" rx="2" fill="url(#gCam)"/>\`
        +[1,2].map(i=>\`<line x1="\${x0+i*cw}" y1="66" x2="\${x0+i*cw}" y2="84" stroke="#3a3f46"/>\`).join('');
     return D.base(230,150)+D.screws(230,150)+D.alu(20,52,28,46)+D.alu(182,52,28,46)+D.spring(28,104,18,10)+D.spring(186,104,18,10)
-    +D.body(45,36,140,78)+spool+D.txt(115,58,'5/3 · closed centre',8.5,'#c9ced5','middle',700)
+    +D.body(45,36,140,78)+spool+D.txt(115,58,NOFIT?'5/3':'5/3 · closed centre',8.5,'#c9ced5','middle',700)
     +\`<circle data-ctl="m14" style="cursor:pointer" cx="34" cy="60" r="\${c.st.m14?5:6}" fill="url(#gYellow)" stroke="#5a4500"/>\`
     +\`<circle data-ctl="m12" style="cursor:pointer" cx="196" cy="60" r="\${c.st.m12?5:6}" fill="url(#gYellow)" stroke="#5a4500"/>\`},
   ctl(c,n,down){if(n==='m14')c.st.m14=down;if(n==='m12')c.st.m12=down;if(!running){const a=c.st.m14,b=c.st.m12;c.st.s=a&&!b?'L':b&&!a?'R':'C'}}},
@@ -1201,7 +1202,7 @@ function clampPull(t,p){const a=endWorld(t.a),b=endWorld(t.b);if(!a||!b)return p
   return [(ref[0]*c-ref[1]*si)*mag,(ref[0]*si+ref[1]*c)*mag]}
 function springBack(t){if(!t.pull)return;const from=t.pull.slice(),to=clampPull(t,from);if(Math.hypot(to[0]-from[0],to[1]-from[1])<.5)return;
   const t0=performance.now(),D=380;const step=()=>{const k=Math.min(1,(performance.now()-t0)/D),e=1+2.2*Math.pow(k-1,3)+1.2*Math.pow(k-1,2); // a little overshoot, like a spring
-    t.pull=[from[0]+(to[0]-from[0])*e,from[1]+(to[1]-from[1])*e];if(k<1)requestAnimationFrame(step);else{t.pull=to;dirty=true}};requestAnimationFrame(step)}
+    t.pull=[from[0]+(to[0]-from[0])*e,from[1]+(to[1]-from[1])*e];if(k<1)raf(step);else{t.pull=to;dirty=true}};raf(step)}
 svg.addEventListener('dblclick',e=>{const tEl=e.target.closest('[data-tube]');if(!tEl)return;const t=M.tubes.find(q=>q.id===+tEl.dataset.tube);if(t&&t.pull){pushUndo();delete t.pull;refreshInspector();toast('Tube shape back to automatic')}});
 // where along the cam the roller sits: rear part at the retracted end, front part at the extended end,
 // so the valve is released within a few millimetres of leaving the end position
@@ -1210,8 +1211,11 @@ const camSpot=pos=>pos?-10:-CAM.len+10;
 const LEVER={pivot:[20,14],len:44,rest:16,act:3},ROLL_W=76;
 // where the cam meets the roller: the roller centre with the lever pushed in
 // after a roller valve is dropped near a cam end it glides the last bit into place
+// The page's own animation frames stop while a headset shows the scene, so short animations (a
+// roller gliding to its cam, a tube springing back) run on the headset's frames then.
+function raf(f){if(V3.R&&V3.R.xr.isPresenting)(V3.rafQ||(V3.rafQ=[])).push(f);else requestAnimationFrame(f)}
 function glideToCam(r){const x0=r.x,y0=r.y;if(!snapRoller(r))return;const x1=r.x,y1=r.y;r.x=x0;r.y=y0;if(Math.hypot(x1-x0,y1-y0)<.5){r.x=x1;r.y=y1;return}
-  const t0=performance.now();const step=()=>{const k=Math.min(1,(performance.now()-t0)/160),e=1-Math.pow(1-k,3);r.x=x0+(x1-x0)*e;r.y=y0+(y1-y0)*e;if(k<1)requestAnimationFrame(step);else{r.x=x1;r.y=y1;dirty=true}};requestAnimationFrame(step)}
+  const t0=performance.now();const step=()=>{const k=Math.min(1,(performance.now()-t0)/160),e=1-Math.pow(1-k,3);r.x=x0+(x1-x0)*e;r.y=y0+(y1-y0)*e;if(k<1)raf(step);else{r.x=x1;r.y=y1;dirty=true}};raf(step)}
 function rollerPos(c){const A=LEVER.act*Math.PI/180,x=LEVER.pivot[0]+LEVER.len*Math.cos(A);return [c.cfg&&c.cfg.mir?ROLL_W-x:x,LEVER.pivot[1]-LEVER.len*Math.sin(A)]}
 // Snap a roller valve to a cam end position: lined up with the cam along the rod, one slot below the
 // cylinder so the pushed-in roller lies on the cam. Rotated valves are moved as a whole instead.
@@ -2365,6 +2369,10 @@ function vrTarget(ray){const cand=[];
     if(te)cand.push({kind:'end',...te,w,dist:w.dist-.05});
     else{const pt=vrPortAt(w,null,20);if(pt&&!tubeAt(pt.c.id,pt.p.k))cand.push({kind:'port',...pt,w,dist:w.dist-.05})}}
   const hc=pick3D(ray);if(hc)cand.push({kind:hc.n?'ctl':'comp',c:hc.c,n:hc.n,w,dist:hc.dist});
+  // a button, switch or knob under the ray wins over a tube end or fitting just beside it (a push
+  // button's fitting sits right above its cap) - unless the ray is right on that end
+  if(hc&&hc.n)for(let i=cand.length-1;i>=0;i--){const k=cand[i];if(k.kind!=='end'&&k.kind!=='port')continue;
+    const p=k.kind==='end'?endWorld(k.t[k.e]):k.pw;if(!p||Math.hypot(p.x-w.x,p.y-w.y)>7)cand.splice(i,1)}
   cand.sort((a,b)=>a.dist-b.dist);return cand[0]||null}
 function buzz(i,a){try{const s=V3.ctrls[i].userData.src,h=s&&s.gamepad&&s.gamepad.hapticActuators&&s.gamepad.hapticActuators[0];if(h&&h.pulse)h.pulse(a||.4,40)}catch{}}
 // messages inside the headset: a small sign that floats in front of you for a moment
@@ -2446,7 +2454,7 @@ function vrDrop(i){const g=V3.grab[i];if(!g)return;delete V3.grab[i];
     else{undoS.pop()}
     if(g.tooFar)vrToast('The tube does not reach that far');updBtns();dirty=true}}
 V3.gs=[false,false];
-const LAB_BUILD='VR 6 (2026-12-16)'; // shown in the headset, to tell which version a cached browser runs
+const LAB_BUILD='VR 7 (2026-12-16)'; // shown in the headset, to tell which version a cached browser runs
 function vrErr(e){console.error(e);vrToast('Error: '+(e&&e.message||e))}
 function gripOn(i){if(V3.gs[i])return;V3.gs[i]=true;V3.gN=(V3.gN||0)+1;try{vrGrab(V3.ctrls[i],i)}catch(e){vrErr(e)}}
 function gripOff(i){if(!V3.gs[i])return;V3.gs[i]=false;if(V3.tg[i])return;try{vrDrop(i)}catch(e){vrErr(e)}}
@@ -2702,7 +2710,7 @@ function cam3D(mat){const T=V3.T,G=new T.Group(),L=CAM.len,R=CAM.r,P=(r,x)=>new 
 function updCyl3D(o,c){const S=c.cfg.stroke,tip=cylTip(c),cb=tip-CAM.len,x0=S+112;
   const rl=Math.max(.001,(cb-x0)*S3);o.rod.scale.y=rl/S3;o.rod.position.x=o.X((x0+cb)/2);
   o.cam.position.x=o.X(cb)}
-function frame3D(t,xf){const now=performance.now();if(V3.R.xr.isPresenting){tick();vrSticks(Math.min(.05,(now-(V3.lt||now))/1000))}V3.lt=now;
+function frame3D(t,xf){const now=performance.now();if(V3.R.xr.isPresenting){const q=V3.rafQ;V3.rafQ=[];if(q)for(const f of q)f();tick();vrSticks(Math.min(.05,(now-(V3.lt||now))/1000))}V3.lt=now;
   if(!V3.R.xr.isPresenting){const o=V3.orbit,cam=V3.cam;cam.position.set(o.tx+o.dist*Math.sin(o.yaw)*Math.cos(o.pitch),o.ty-o.dist*Math.sin(o.pitch),o.tz+o.dist*Math.cos(o.yaw)*Math.cos(o.pitch));cam.lookAt(o.tx,o.ty,o.tz)}
   else V3.ctrls.forEach((c,i)=>{if(V3.grab[i]){try{vrHold(i)}catch(e){vrErr(e);delete V3.grab[i]}const w=platePt(ctrlRay(c));c.userData.ray.scale.z=w?w.dist:2.5;c.userData.ray.material.color.set(0xffa23a);return}
     const h=vrTarget(ctrlRay(c));c.userData.ray.scale.z=h?h.dist:2.5;c.userData.ray.material.color.set(!h?0xffd84a:h.kind==='ctl'?0x4ade80:0x5ec8ff)})
