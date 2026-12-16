@@ -2331,26 +2331,31 @@ function tapeLabel(text,w,h){const T=V3.T,{cv,tex}=canvasTex(1024,Math.round(102
   tex.needsUpdate=true;const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshStandardMaterial({map:tex,roughness:.85}));m.position.z=.0005;return m}
 // the signs above the library and the drawers: what a ray or a click on them does
 function uiHit(ray){const h=ray.intersectObjects([...(V3.lvlHits||[]),...(V3.benchHits||[])].filter(m=>m.visible),false)[0];return h?h.object.userData:null}
-function uiAct(u){if(u.lvl){if(u.lvl!==M.level){setLevel(u.lvl);$('selLevel').value=M.level;dirty=true}return}
+function uiAct(u){if(u.ctrl){if(u.ctrl!==V3.ctrlMode)setCtrlMode(u.ctrl);return}if(u.bmode){toggleBuildMode();return}
+  if(u.lvl){if(u.lvl!==M.level){setLevel(u.lvl);$('selLevel').value=M.level;dirty=true}return}
   if(u.help){showHelp3D(!V3.help);return}
   if(u.exit){const s=V3.R.xr.getSession&&V3.R.xr.getSession();if(s)s.end().catch(()=>{});return}
   if(u.drawer!=null){const d=V3.drawers[u.drawer];d.userData.open=!d.userData.open}}
-const HELP3D=['VR help',
-  'Trigger (index finger)',
-  '   • on a button, switch or knob: work it',
-  '   • on a part: take it – let go to put it down (a fastened part stays put)',
-  'Grip (middle finger): tubes only – a tube end (cyan ring), a coil, a free fitting',
+const helpLines=()=>['VR help',
+  ...(V3.ctrlMode==='C'?['Trigger: buttons, switches, knobs – and what the mode takes',
+    '   A/X button (or the sign above the plate): Tube mode ⇄ Parts mode',
+    '   Tube mode: tube ends (cyan ring), coils, free fittings  ·  Parts mode: parts',
+    'Grip (middle finger): takes what the mode is for, as the trigger does']
+  :['Trigger (index finger): buttons, switches, knobs and the blue knob',
+    '   • and tubes: a tube end (cyan ring), a coil, a free fitting',
+    'Grip (middle finger): parts – take one, let go to put it down',
+    '   (a fastened part stays put until its blue knob is released)']),
   'Library: take a part from its place – carry a part back to put it away',
   '   (Medium and Hard: only in its own place)',
   'Tube rack: take a coil and carry its end to a fitting',
   'Blue knob on a part: fasten it to the plate or release it',
   'Left stick: walk   ·   Right stick: turn (left/right), plate height (up/down)',
-  'Signs above the library: Easy / Medium / Hard  ·  Help  ·  Exit',
+  'Signs: Level, Help, Exit (library)  ·  Controls A / C (above the plate)',
   'The drawers under the bench open with the trigger',
   'Press any button to close this'];
 function showHelp3D(on){const T=V3.T;if(V3.help){V3.cam.remove(V3.help);V3.help.geometry.dispose();V3.help.material.map.dispose();V3.help.material.dispose();V3.help=null}if(!on)return;
   const {cv,tex}=canvasTex(1400,1000),g=cv.getContext('2d');g.fillStyle='#1f2733';g.fillRect(0,0,1400,1000);g.fillStyle='#2563eb';g.fillRect(0,0,1400,110);
-  HELP3D.forEach((l,k)=>{g.fillStyle=k===0?'#fff':k===HELP3D.length-1?'#9fb3c8':'#f1f5f9';g.font=k===0?'bold 64px Arial':(/^ {3}/.test(l)?'38px Arial':'bold 40px Arial');g.textBaseline='middle';g.fillText(l.trim()===l?l:'      '+l.trim(),k===0?50:50,k===0?56:170+(k-1)*66)});
+  const HL=helpLines();HL.forEach((l,k)=>{g.fillStyle=k===0?'#fff':k===HL.length-1?'#9fb3c8':'#f1f5f9';g.font=k===0?'bold 64px Arial':(/^ {3}/.test(l)?'38px Arial':'bold 40px Arial');g.textBaseline='middle';g.fillText(l.trim()===l?l:'      '+l.trim(),k===0?50:50,k===0?56:170+(k-1)*66)});
   tex.needsUpdate=true;const m=new T.Mesh(new T.PlaneGeometry(.56,.4),new T.MeshBasicMaterial({map:tex,depthTest:false,transparent:true,opacity:.96}));
   m.renderOrder=998;m.position.set(0,-.02,-.62);V3.cam.add(m);V3.help=m}
 // ---- the component library in 3D: a second aluminium plate on its own stand, left of the work
@@ -2488,7 +2493,7 @@ function vrTubeEndAt(w,r){let best=null,bd=r||24;
 // what the ray points at, nearest first: something to operate (n), to take hold of, or nothing
 function vrTarget(ray){const cand=[];
   const h1=ray.intersectObjects([...(V3.libHits||[]),...(V3.lvlHits||[]).filter(m=>m.visible),...(V3.benchHits||[]),...(V3.rackHits||[])],false)[0];
-  if(h1){const u=h1.object.userData;cand.push({kind:u.lvl||u.help||u.exit||u.drawer!=null?'ui':u.lib?'lib':'coil',o:u,dist:h1.distance})}
+  if(h1){const u=h1.object.userData;cand.push({kind:u.lvl||u.help||u.exit||u.ctrl||u.bmode||u.drawer!=null?'ui':u.lib?'lib':'coil',o:u,dist:h1.distance})}
   const w=platePt(ray);
   // a tube end or a free fitting only when the ray lands right on it, so pointing at a part's body takes the part
   if(onPlate3(w)){const te=vrTubeEndAt(w,22);
@@ -2514,16 +2519,36 @@ function vrToast(s){try{if(!V3.R||!V3.R.xr.isPresenting)return}catch{return}
 function makeGhost(t,over){const d=DEFS[t],c={id:-1,type:t,x:0,y:0,rot:0,label:'',cfg:{...JSON.parse(JSON.stringify(d.cfg)),...(over||{})},st:d.init()},[W,H]=d.dims(c),ex=d.cyl?c.cfg.stroke+90:0;
   const o=d.cyl?makeCyl3D(c):makeComp3D(c);if(d.cyl)updCyl3D(o,c);else upd3D(o,c);if(o.tex)paintComp(o,c);o.g.visible=false;return {o,m:o.g,W,H,ex}}
 function dropGhost(g){if(g)disposeComp(g.o)}
+// Which button takes what in the headset - set on the signs above the plate:
+//  A (default): the grip (middle finger) takes parts, the trigger takes tubes and works the controls
+//  C: one mode at a time - Tube mode or Parts mode (A/X button or the sign); both buttons take that kind
+V3.ctrlMode=(()=>{try{return localStorage.getItem('pgl.vrCtrl')==='C'?'C':'A'}catch{return 'A'}})();V3.buildMode='tubes';
+const takeMode=grip=>V3.ctrlMode==='C'?V3.buildMode:grip?'parts':'tubes';
+function takeMsg(what){return V3.ctrlMode==='C'?(what==='parts'?'Tube mode – press A/X (or the sign above the plate) for Parts mode':'Parts mode – press A/X (or the sign above the plate) for Tube mode')
+  :(what==='parts'?'Parts go with the grip (middle finger) – the trigger takes tubes':'Tubes go with the trigger – the grip (middle finger) takes parts')}
+function setCtrlMode(m){V3.ctrlMode=m;try{localStorage.setItem('pgl.vrCtrl',m)}catch{}buildCtrlSigns3D();showHelp3D(false);
+  vrToast(m==='A'?'A: grip takes parts, trigger takes tubes':'C: one mode at a time – A/X switches Tube / Parts mode')}
+function toggleBuildMode(){V3.buildMode=V3.buildMode==='tubes'?'parts':'tubes';buildCtrlSigns3D();vrToast(V3.buildMode==='tubes'?'Tube mode – both buttons take tubes':'Parts mode – both buttons take parts');buzz(0,.3);buzz(1,.3)}
+// the signs above the plate (in the headset only)
+function buildCtrlSigns3D(){const T=V3.T;if(!V3.plate)return;if(V3.ctrlG){V3.plate.remove(V3.ctrlG);V3.lvlHits=(V3.lvlHits||[]).filter(m=>!V3.ctrlG.children.includes(m));
+    V3.ctrlG.traverse(m=>{if(m.geometry)m.geometry.dispose();if(m.material){if(m.material.map)m.material.map.dispose();m.material.dispose()}})}
+  const g=new T.Group();g.position.set(0,PLATE.h/2*S3+.065,.02);g.visible=!!(V3.R&&V3.R.xr.isPresenting);V3.plate.add(g);V3.ctrlG=g;
+  const add=(m,x,ud)=>{m.position.set(x,0,ud&&ud.on?.004:0);if(ud){m.userData=ud;V3.lvlHits.push(m)}g.add(m)},A=V3.ctrlMode==='A';
+  add(label3D('Controls',.11,.04,{bg:'#2a2e33',fg:'#fff'}),-.27);
+  add(label3D('A: grip = parts',.17,.04,{bg:A?'#16a34a':'#e5e7eb',fg:A?'#fff':'#1b1e22'}),-.12,{ctrl:'A',on:A});
+  add(label3D('C: mode switch',.17,.04,{bg:!A?'#16a34a':'#e5e7eb',fg:!A?'#fff':'#1b1e22'}),.065,{ctrl:'C',on:!A});
+  if(!A){const tb=V3.buildMode==='tubes';add(label3D(tb?'Mode: TUBES':'Mode: PARTS',.17,.04,{bg:tb?'#0891b2':'#d97706',fg:'#fff'}),.26,{bmode:true})}}
 const VRPORTR=18; // how near the ray a fitting takes a tube being pushed in
 const GRIPR=60; // the grip takes a tube end this near the ray (plate units) before a part
 function gripEnd(ray,h){if(h&&(h.kind==='ui'||h.kind==='lib'||h.kind==='coil'||h.kind==='end'))return null;const w=platePt(ray);if(!onPlate3(w))return null;const te=vrTubeEndAt(w,GRIPR);return te&&{kind:'end',...te,w,dist:w.dist}}
 function vrGrab(ctl,i,grip){if(V3.grab[i])return;const ray=ctrlRay(ctl);let h=vrTarget(ray);
-  // the grip is for tubes, the trigger for parts - so laying tubes never drags a part along
-  if(grip){const ge=gripEnd(ray,h);if(ge)h=ge;
+  // one button (or one mode) for tubes and another for parts - so laying tubes never drags a part along
+  const want=takeMode(grip);
+  if(want==='tubes'){const ge=gripEnd(ray,h);if(ge)h=ge;
     else if(h&&(h.kind==='comp'||h.kind==='ctl'||h.kind==='lib')){const w=platePt(ray),pt=h.kind!=='lib'&&onPlate3(w)&&vrPortAt(w,null,VRPORTR);
-      if(pt&&!tubeAt(pt.c.id,pt.p.k))h={kind:'port',...pt,w,dist:w.dist};else{vrToast('The grip is for tubes – move parts with the trigger');buzz(i,.15);return}}}
+      if(pt&&!tubeAt(pt.c.id,pt.p.k))h={kind:'port',...pt,w,dist:w.dist};else{vrToast(takeMsg('parts'));buzz(i,.15);return}}}
   else if(h&&(h.kind==='end'||h.kind==='port'||h.kind==='coil')){const hc=pick3D(ray);
-    if(hc)h={kind:'comp',c:hc.c,w:platePt(ray)};else{vrToast('Tubes go with the grip (middle finger)');buzz(i,.15);return}}
+    if(hc)h={kind:'comp',c:hc.c,w:platePt(ray)};else{vrToast(takeMsg('tubes'));buzz(i,.15);return}}
   if(V3.help){showHelp3D(false);return}
   if(h&&h.kind==='ui'){uiAct(h.o);buzz(i,.3);return}
   if(!h){buzz(i,.1);if(!V3.tg[i])vrToast('Nothing to take there – point the ray at a part, a tube coil or a tube end, or hold the controller against it');return}
@@ -2609,11 +2634,13 @@ function vrDrop(i){const g=V3.grab[i];if(!g)return;delete V3.grab[i];
     else{undoS.pop()}
     if(g.tooFar)vrToast('The tube does not reach that far');updBtns();dirty=true}}
 V3.gs=[false,false];
-const LAB_BUILD='v6'; // shown in the headset, to tell which version a cached browser runs
+const LAB_BUILD='v7'; // shown in the headset, to tell which version a cached browser runs
 function vrErr(e){console.error(e);vrToast('Error: '+(e&&e.message||e))}
 function gripOn(i){if(V3.gs[i])return;V3.gs[i]=true;V3.gN=(V3.gN||0)+1;try{vrGrab(V3.ctrls[i],i,true)}catch(e){vrErr(e)}}
 function gripOff(i){if(!V3.gs[i])return;V3.gs[i]=false;if(V3.tg[i])return;try{vrDrop(i)}catch(e){vrErr(e)}}
-function pollGrips(){(V3.ctrls||[]).forEach((c,i)=>{const s=c.userData.src,g=s&&s.gamepad,b=g&&g.buttons[1];if(!b)return;
+function pollGrips(){(V3.ctrls||[]).forEach((c,i)=>{const s=c.userData.src,g=s&&s.gamepad,b=g&&g.buttons[1];
+  {const ax=g&&g.buttons[4];V3.axDown=V3.axDown||[];if(ax&&ax.pressed&&!V3.axDown[i]){V3.axDown[i]=true;if(V3.ctrlMode==='C')toggleBuildMode()}else if(!(ax&&ax.pressed))V3.axDown[i]=false}
+  if(!b)return;
   if(b.pressed&&!V3.gs[i])gripOn(i);else if(!b.pressed&&V3.gs[i])gripOff(i)})}
 function vrDropAll(){V3.gs=[false,false];for(const k of Object.keys(V3.grab))vrDrop(+k)}
 // What happens on the way into VR is shown in the bar under the 3D view (a toast is gone too fast to read).
@@ -2921,7 +2948,7 @@ function vrPortTip(i,pt){V3.ptip=V3.ptip||[];let m=V3.ptip[i];const key=pt?pt.c.
 // the tube end the grip would take (cyan ring), so a part isn't taken by mistake
 function vrEndMark(i,c,h){const T=V3.T;V3.endMk=V3.endMk||[];let m=V3.endMk[i];
   if(!m){m=new T.Mesh(new T.TorusGeometry(17*S3,.0017,8,28),new T.MeshBasicMaterial({color:0x22d3ee,depthTest:false,transparent:true,opacity:.95}));m.renderOrder=7;V3.plate.add(m);V3.endMk[i]=m}
-  const ray=c&&ctrlRay(c),te=ray&&(h&&h.kind==='end'?h:gripEnd(ray,h));m.visible=!!te;
+  const ray=c&&!(V3.ctrlMode==='C'&&V3.buildMode==='parts')&&ctrlRay(c),te=ray&&(h&&h.kind==='end'?h:gripEnd(ray,h));m.visible=!!te;
   if(te){const p=endWorld(te.t[te.e]);if(p)m.position.copy(pl3(p.x,p.y,FACE+.03));else m.visible=false}}
 // in the headset: the roller marks of the 2D view while a roller valve is carried
 function rollGuide3D(){let on=false,R=null;
@@ -2942,7 +2969,7 @@ function frame3D(t,xf){const now=performance.now();if(V3.R.xr.isPresenting){cons
   if(!V3.R.xr.isPresenting){const o=V3.orbit,cam=V3.cam;cam.position.set(o.tx+o.dist*Math.sin(o.yaw)*Math.cos(o.pitch),o.ty-o.dist*Math.sin(o.pitch),o.tz+o.dist*Math.cos(o.yaw)*Math.cos(o.pitch));cam.lookAt(o.tx,o.ty,o.tz)}
   else V3.ctrls.forEach((c,i)=>{if(V3.grab[i]){vrEndMark(i,null);{const g=V3.grab[i];vrPortTip(i,g.kind==='tube'?g.hover:null)}try{vrHold(i)}catch(e){vrErr(e);delete V3.grab[i]}const w=platePt(ctrlRay(c));c.userData.ray.scale.z=w?w.dist:2.5;c.userData.ray.material.color.set(0xffa23a);return}
     const h=vrTarget(ctrlRay(c));vrEndMark(i,c,h);{const w=platePt(ctrlRay(c));vrPortTip(i,h&&(h.kind==='ui'||h.kind==='lib'||h.kind==='coil')||!onPlate3(w)?null:vrPortAt(w,null,24))}c.userData.ray.scale.z=h?h.dist:2.5;c.userData.ray.material.color.set(!h?0xffd84a:h.kind==='ctl'||h.kind==='ui'?0x4ade80:0x5ec8ff)})
-  {const xs=(V3.R.xr.isPresenting?1:0)+(V3.ar?2:0);if(V3.libSig!==palSignature()||V3.xrSig!==xs){V3.xrSig=xs;buildLibrary3D()}}
+  {const xs=(V3.R.xr.isPresenting?1:0)+(V3.ar?2:0);if(V3.libSig!==palSignature()||V3.xrSig!==xs){V3.xrSig=xs;buildLibrary3D();buildCtrlSigns3D()}}
   for(const d of V3.drawers||[]){const z=d.userData.open?.3:0;if(Math.abs(d.position.z-d.userData.z0-z)>1e-4)d.position.z+=(d.userData.z0+z-d.position.z)*.18}
   rollGuide3D();sync3D(now);V3.R.render(V3.scene,V3.cam)}
 $('b3d').onclick=toggle3D;$('bVR').onclick=()=>enterVR(false);$('bAR').onclick=()=>enterVR(true);
