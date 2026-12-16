@@ -1080,6 +1080,8 @@ function render(){
     if(drag.tooFar){const f=portWorld(drag.tooFar.c,drag.tooFar.p);tmp+=\`<circle cx="\${f.x}" cy="\${f.y}" r="12" fill="none" stroke="#e5484d" stroke-width="2.5"/><text x="\${f.x+16}" y="\${f.y-12}" font-size="12" font-weight="700" fill="#b42318" font-family="system-ui">tube too short</text>\`}
     if(pa.free)tmp+=looseEndSvg(pa,drag.col,null);
     if(hov)tmp+=\`<circle cx="\${pb.x}" cy="\${pb.y}" r="12" fill="none" stroke="#3cb371" stroke-width="2.5"/>\`;else tmp+=looseEndSvg(pb,drag.col,null)}}
+  if(drag&&drag.mode==='move'&&drag.c.type==='roll')tmp+=rollGuideSvg(toWorldOf(drag.c,...rollerPos(drag.c)),40);
+  else if(PALROLL)tmp+=rollGuideSvg(PALROLL.R,40);
   $('gTemp').innerHTML=tmp;
   // status
   $('stSim').textContent=running?(paused?'Simulation paused':'Simulation running'):'Editing – press Start';
@@ -1172,7 +1174,7 @@ svg.addEventListener('pointerup',e=>{
   $('retZone').classList.remove('show','hot');
   if(drag.mode==='move'&&drag.ret){const c=drag.c;Object.assign(c,JSON.parse(drag.snap).comps.find(q=>q.id===c.id)||{});undoS.push(drag.snap);redoS=[];updBtns();removeComp(c);select(null);dirty=true;drag=null;return}
   else if(drag.mode==='rod'){if(drag.moved){undoS.push(drag.snap);redoS=[];updBtns();dirty=true}}
-  else if(drag.mode==='move'||drag.mode==='bend'){if(drag.mode==='bend'&&drag.moved)springBack(drag.t);if(drag.mode==='move'&&drag.moved&&drag.c.type==='roll')glideToCam(drag.c);if(drag.moved){undoS.push(drag.snap);redoS=[];updBtns();dirty=true;if(drag.mode==='bend')refreshInspector()}}
+  else if(drag.mode==='move'||drag.mode==='bend'){if(drag.mode==='bend'&&drag.moved)springBack(drag.t);if(drag.mode==='move'&&drag.moved&&drag.c.type==='roll'){glideToCam(drag.c);toast(rollMsg(drag.c),4500)}if(drag.moved){undoS.push(drag.snap);redoS=[];updBtns();dirty=true;if(drag.mode==='bend')refreshInspector()}}
   drag=null;
 });
 // fixed-length tubes on component c: a loose far end is pulled along, a plugged one stops the move
@@ -1246,6 +1248,25 @@ function rollerPos(c){const A=LEVER.act*Math.PI/180,x=LEVER.pivot[0]+LEVER.len*M
 // Snap a roller valve to a cam end position: lined up with the cam along the rod, one slot below the
 // cylinder so the pushed-in roller lies on the cam. Rotated valves are moved as a whole instead.
 // tol: how far along the rod it may be from a cam position (a controller in VR is less exact than a mouse)
+// where a roller valve's wheel goes at each cylinder's two cam ends (pos 1: rod out, 0: rod in)
+function rollSpots(){const out=[];for(const c of M.comps){if(!DEFS[c.type].cyl)continue;const u=rotVec(c,[1,0]),n=[-u[1],u[0]];
+  for(const pos of [0,1]){const T=toWorldOf(c,c.cfg.stroke+ROD0+pos*c.cfg.stroke,35),ta=camSpot(pos);out.push({c,pos,x:T.x+u[0]*ta+n[0]*ROLL_GAP,y:T.y+u[1]*ta+n[1]*ROLL_GAP})}}return out}
+// the cam end a roller with its wheel at R would snap to (as snapRoller picks it)
+function camBest(R,tol){let best=null;for(const c of M.comps){if(!DEFS[c.type].cyl)continue;const u=rotVec(c,[1,0]),n=[-u[1],u[0]];
+  for(const pos of [0,1]){const T=toWorldOf(c,c.cfg.stroke+ROD0+pos*c.cfg.stroke,35),dx=R.x-T.x,dy=R.y-T.y,e=Math.abs(dx*u[0]+dy*u[1]-camSpot(pos));
+    if(e<tol&&Math.abs(dx*n[0]+dy*n[1])<140&&(!best||e<best.e))best={c,pos,e}}}return best}
+const ROLLTXT=['rod IN · pressed at rest','rod OUT'],ROLLCOL=['#d97706','#16a34a'];
+// while a roller valve is carried: the stroke of each rod and the two places for a roller at its ends
+function rollGuideSvg(R,tol){const best=R&&camBest(R,tol);let s='<g pointer-events="none">';
+  for(const c of M.comps){if(!DEFS[c.type].cyl)continue;const a=toWorldOf(c,c.cfg.stroke+ROD0,35),b=toWorldOf(c,2*c.cfg.stroke+ROD0,35);
+    s+=\`<line x1="\${a.x}" y1="\${a.y}" x2="\${b.x}" y2="\${b.y}" stroke="#16a34a" stroke-width="4" stroke-dasharray="8 6" stroke-opacity=".75"/>\`}
+  for(const p of rollSpots()){const hi=!!best&&best.c===p.c&&best.pos===p.pos,col=ROLLCOL[p.pos];
+    s+=\`<circle cx="\${p.x}" cy="\${p.y}" r="\${ROLL_R+6}" fill="\${col}" fill-opacity="\${hi?.4:.12}" stroke="\${col}" stroke-width="\${hi?4:2.2}"\${hi?'':' stroke-dasharray="5 4"'}/>\`
+      +\`<text x="\${p.x}" y="\${p.y+ROLL_R+24}" text-anchor="middle" font-size="13" font-weight="800" font-family="system-ui" fill="\${col}" stroke="#fff" stroke-width="3.5" paint-order="stroke">\${ROLLTXT[p.pos]}</text>\`}
+  return s+'</g>'}
+function rollMsg(r){const s=r&&r._snapTo;if(!s)return 'Not at a cam – put it on the green “rod OUT” or the amber “rod IN” mark';const n=s.c.label||'the cylinder';
+  return s.pos?\`Rod-OUT end of \${n}: pressed when the cylinder is out\`:\`Rod-IN end of \${n}: pressed while the cylinder is in (at rest). For the return stroke use the rod-OUT end\`}
+let PALROLL=null; // a roller valve being dragged in from the palette: where its wheel would be
 function snapRoller(r,tol=40){
   const R=toWorldOf(r,...rollerPos(r));let best=null;
   for(const c of M.comps){if(!DEFS[c.type].cyl)continue;const u=rotVec(c,[1,0]),n=[-u[1],u[0]];
@@ -1377,8 +1398,9 @@ function tubeThumb(L){const n=Math.round(L/250)+1;let d='M10 40';for(let i=0;i<n
 function palDown(e){symTip(null);
   const type=e.currentTarget.dataset.type,len=+e.currentTarget.dataset.len||0,over=e.currentTarget.dataset.mir?{mir:true}:null;const sx=e.clientX,sy=e.clientY;let ghost=null;
   const mv=ev=>{if(!ghost&&Math.hypot(ev.clientX-sx,ev.clientY-sy)>6){ghost=document.createElement('div');ghost.className='ghost';ghost.innerHTML=len?tubeThumb(len):thumb(type,over);document.body.appendChild(ghost)}
-    if(ghost){ghost.style.left=ev.clientX-60+'px';ghost.style.top=ev.clientY-40+'px'}};
-  const up=ev=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);
+    if(ghost){ghost.style.left=ev.clientX-60+'px';ghost.style.top=ev.clientY-40+'px';
+      if(type==='roll'){const w=toWorld(ev),rp=rollerPos({cfg:over||{}});PALROLL={R:{x:Math.round(w.x-ROLL_W/2)+rp[0],y:Math.round((w.y-75)/SLOT)*SLOT+rp[1]}}}}};
+  const up=ev=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);PALROLL=null;
     const r=svg.getBoundingClientRect();
     const add=len?addTubeAt.bind(null,len):w=>addAt(type,w,over);
     if(ghost){ghost.remove();if(ev.clientX>r.left&&ev.clientX<r.right&&ev.clientY>r.top&&ev.clientY<r.bottom)add(toWorld(ev))}
@@ -1388,7 +1410,7 @@ function palDown(e){symTip(null);
 function addTubeAt(len,w){if(tubesLeft(len)===0){toast('No more tubes of that length in the kit');return}pushUndo();const h=len*.3;const t={id:M.nid++,a:{x:w.x-h,y:w.y},b:{x:w.x+h,y:w.y},col:newTubeCol,len};M.tubes.push(t);select({t:t.id});
   toast(\`Tube \${len} mm – drag its ends onto fittings\`)}
 function addAt(type,w,over){if(remaining(type)===0){toast('No more of those in the kit – put one back first');return}pushUndo();const d=DEFS[type];const tmp={type,cfg:d.cfg,st:d.init()};const [W,H]=d.dims(tmp);
-  const c=newComp(type,Math.round(w.x-W/2),Math.round((w.y-H/2)/SLOT)*SLOT,over?{cfg:over}:{});if(type==='roll')snapRoller(c);select({c:c.id})}
+  const c=newComp(type,Math.round(w.x-W/2),Math.round((w.y-H/2)/SLOT)*SLOT,over?{cfg:over}:{});if(type==='roll'){snapRoller(c);toast(rollMsg(c),4500)}select({c:c.id})}
 
 // ------------------------------------------------------------------ running
 // The air is the on/off switch: opening the service unit starts the simulation, closing the
@@ -2315,7 +2337,7 @@ const HELP3D=['VR help',
   'Trigger (index finger)',
   '   • on a button, switch or knob: work it',
   '   • on a part, a tube coil or a tube end: take it – let go to put it down',
-  'Grip (middle finger): take and carry, as the trigger does',
+  'Grip (middle finger): take and carry – a tube end near the ray (cyan ring) before a part',
   'Library: take a part from its place – carry a part back to put it away',
   '   (Medium and Hard: only in its own place)',
   'Tube rack: take a coil and carry its end to a fitting',
@@ -2488,7 +2510,9 @@ function vrToast(s){try{if(!V3.R||!V3.R.xr.isPresenting)return}catch{return}
 function makeGhost(t,over){const d=DEFS[t],c={id:-1,type:t,x:0,y:0,rot:0,label:'',cfg:{...JSON.parse(JSON.stringify(d.cfg)),...(over||{})},st:d.init()},[W,H]=d.dims(c),ex=d.cyl?c.cfg.stroke+90:0;
   const o=d.cyl?makeCyl3D(c):makeComp3D(c);if(d.cyl)updCyl3D(o,c);else upd3D(o,c);if(o.tex)paintComp(o,c);o.g.visible=false;return {o,m:o.g,W,H,ex}}
 function dropGhost(g){if(g)disposeComp(g.o)}
-function vrGrab(ctl,i){if(V3.grab[i])return;const ray=ctrlRay(ctl),h=vrTarget(ray);
+const GRIPR=60; // the grip takes a tube end this near the ray (plate units) before a part
+function gripEnd(ray,h){if(h&&(h.kind==='ui'||h.kind==='lib'||h.kind==='coil'||h.kind==='end'))return null;const w=platePt(ray);if(!onPlate3(w))return null;const te=vrTubeEndAt(w,GRIPR);return te&&{kind:'end',...te,w,dist:w.dist}}
+function vrGrab(ctl,i,grip){if(V3.grab[i])return;const ray=ctrlRay(ctl);let h=vrTarget(ray);if(grip)h=gripEnd(ray,h)||h;
   if(V3.help){showHelp3D(false);return}
   if(h&&h.kind==='ui'){uiAct(h.o);buzz(i,.3);return}
   if(!h){buzz(i,.1);if(!V3.tg[i])vrToast('Nothing to take there – point the ray at a part, a tube coil or a tube end, or hold the controller against it');return}
@@ -2543,7 +2567,7 @@ function vrTubePreview(g){const T=V3.T;if(g.prev){V3.plate.remove(g.prev);g.prev
   const L=Math.hypot(B.x-o.x,B.y-o.y)*S3,pts=[0,.25,.5,.75,1].map(k=>pl3(o.x+(B.x-o.x)*k,o.y+(B.y-o.y)*k,FACE+.006+Math.min(.04,L*.08)*Math.sin(Math.PI*k)));
   g.prev=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),24,.0028,7,false),mat);V3.plate.add(g.prev)}
 const VRSNAP=115;
-function rollNote(r){if(!r)return;const s=r._snapTo;vrToast(s?\`At the cam of \${s.c.label||'the cylinder'} (\${s.pos?'extended':'retracted'} end)\`:'Not at a cam – put it just below the end of a cylinder’s rod')}
+function rollNote(r){if(r)vrToast(rollMsg(r))}
 function vrDrop(i){const g=V3.grab[i];if(!g)return;delete V3.grab[i];
   if(g.kind==='comp'){const c=g.c;VRHELD.delete(c);if(g.relock&&!g.ret)c.locked=true;
     if(g.ghost){dropGhost(g.ghost);g.ghost=null}{const real=V3.comps.get(c.id);if(real)real.g.visible=true}
@@ -2568,9 +2592,9 @@ function vrDrop(i){const g=V3.grab[i];if(!g)return;delete V3.grab[i];
     else{undoS.pop()}
     if(g.tooFar)vrToast('The tube does not reach that far');updBtns();dirty=true}}
 V3.gs=[false,false];
-const LAB_BUILD='v2'; // shown in the headset, to tell which version a cached browser runs
+const LAB_BUILD='v3'; // shown in the headset, to tell which version a cached browser runs
 function vrErr(e){console.error(e);vrToast('Error: '+(e&&e.message||e))}
-function gripOn(i){if(V3.gs[i])return;V3.gs[i]=true;V3.gN=(V3.gN||0)+1;try{vrGrab(V3.ctrls[i],i)}catch(e){vrErr(e)}}
+function gripOn(i){if(V3.gs[i])return;V3.gs[i]=true;V3.gN=(V3.gN||0)+1;try{vrGrab(V3.ctrls[i],i,true)}catch(e){vrErr(e)}}
 function gripOff(i){if(!V3.gs[i])return;V3.gs[i]=false;if(V3.tg[i])return;try{vrDrop(i)}catch(e){vrErr(e)}}
 function pollGrips(){(V3.ctrls||[]).forEach((c,i)=>{const s=c.userData.src,g=s&&s.gamepad,b=g&&g.buttons[1];if(!b)return;
   if(b.pressed&&!V3.gs[i])gripOn(i);else if(!b.pressed&&V3.gs[i])gripOff(i)})}
@@ -2866,13 +2890,33 @@ function cam3D(mat){const T=V3.T,G=new T.Group(),L=CAM.len,R=CAM.r,P=(r,x)=>new 
 function updCyl3D(o,c){const S=c.cfg.stroke,tip=cylTip(c),cb=tip-CAM.len,x0=S+112;
   const rl=Math.max(.001,(cb-x0)*S3);o.rod.scale.y=rl/S3;o.rod.position.x=o.X((x0+cb)/2);
   o.cam.position.x=o.X(cb)}
+// the tube end the grip would take (cyan ring), so a part isn't taken by mistake
+function vrEndMark(i,c,h){const T=V3.T;V3.endMk=V3.endMk||[];let m=V3.endMk[i];
+  if(!m){m=new T.Mesh(new T.TorusGeometry(17*S3,.0017,8,28),new T.MeshBasicMaterial({color:0x22d3ee,depthTest:false,transparent:true,opacity:.95}));m.renderOrder=7;V3.plate.add(m);V3.endMk[i]=m}
+  const ray=c&&ctrlRay(c),te=ray&&(h&&h.kind==='end'?h:gripEnd(ray,h));m.visible=!!te;
+  if(te){const p=endWorld(te.t[te.e]);if(p)m.position.copy(pl3(p.x,p.y,FACE+.03));else m.visible=false}}
+// in the headset: the roller marks of the 2D view while a roller valve is carried
+function rollGuide3D(){let on=false,R=null;
+  for(const k in V3.grab){const g=V3.grab[k];if(g.kind==='comp'&&g.c.type==='roll'){on=true;R=toWorldOf(g.c,...rollerPos(g.c))}
+    else if(g.kind==='lib'&&g.t==='roll'){on=true;if(g.w){const rp=rollerPos({cfg:g.over||{}});R={x:Math.round(g.w.x-ROLL_W/2)+rp[0],y:Math.round((g.w.y-75)/SLOT)*SLOT+rp[1]}}}}
+  const best=on&&R&&camBest(R,VRSNAP),sig=on?JSON.stringify([rollSpots().map(p=>[Math.round(p.x),Math.round(p.y)]),best&&[best.c.id,best.pos]]):'';
+  if(sig===V3.rgSig)return;V3.rgSig=sig;
+  if(V3.rg){V3.plate.remove(V3.rg);V3.rg.traverse(m=>{if(m.geometry)m.geometry.dispose();if(m.material){if(m.material.map)m.material.map.dispose();m.material.dispose()}});V3.rg=null}
+  if(!on)return;const T=V3.T,g=new T.Group(),z=FACE+.04,mat=(col,op)=>new T.MeshBasicMaterial({color:col,transparent:true,opacity:op,depthTest:false});
+  for(const c of M.comps){if(!DEFS[c.type].cyl)continue;const A=toWorldOf(c,c.cfg.stroke+ROD0,35),B=toWorldOf(c,2*c.cfg.stroke+ROD0,35),a=pl3(A.x,A.y,z),b=pl3(B.x,B.y,z);
+    const L=a.distanceTo(b),m=new T.Mesh(new T.CylinderGeometry(.002,.002,L,6),mat(0x16a34a,.75));m.position.copy(a).lerp(b,.5);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),b.clone().sub(a).normalize());m.renderOrder=7;g.add(m)}
+  for(const p of rollSpots()){const hi=!!best&&best.c===p.c&&best.pos===p.pos,col=p.pos?0x16a34a:0xd97706,P=pl3(p.x,p.y,z);
+    const ring=new T.Mesh(new T.TorusGeometry((ROLL_R+6)*S3,hi?.0026:.0016,8,32),mat(col,.95));ring.position.copy(P);ring.renderOrder=7;g.add(ring);
+    const disc=new T.Mesh(new T.CircleGeometry((ROLL_R+6)*S3,32),mat(col,hi?.45:.15));disc.position.copy(P);disc.renderOrder=7;g.add(disc);
+    const lb=label3D(ROLLTXT[p.pos],p.pos?.034:.07,.0105,{bg:ROLLCOL[p.pos],fg:'#fff'});lb.material.depthTest=false;lb.material.transparent=true;lb.renderOrder=8;lb.position.copy(P);lb.position.y-=(ROLL_R+22)*S3;lb.position.z+=.035;g.add(lb)}
+  V3.plate.add(g);V3.rg=g}
 function frame3D(t,xf){const now=performance.now();if(V3.R.xr.isPresenting){const q=V3.rafQ;V3.rafQ=[];if(q)for(const f of q)f();tick();vrSticks(Math.min(.05,(now-(V3.lt||now))/1000))}V3.lt=now;
   if(!V3.R.xr.isPresenting){const o=V3.orbit,cam=V3.cam;cam.position.set(o.tx+o.dist*Math.sin(o.yaw)*Math.cos(o.pitch),o.ty-o.dist*Math.sin(o.pitch),o.tz+o.dist*Math.cos(o.yaw)*Math.cos(o.pitch));cam.lookAt(o.tx,o.ty,o.tz)}
-  else V3.ctrls.forEach((c,i)=>{if(V3.grab[i]){try{vrHold(i)}catch(e){vrErr(e);delete V3.grab[i]}const w=platePt(ctrlRay(c));c.userData.ray.scale.z=w?w.dist:2.5;c.userData.ray.material.color.set(0xffa23a);return}
-    const h=vrTarget(ctrlRay(c));c.userData.ray.scale.z=h?h.dist:2.5;c.userData.ray.material.color.set(!h?0xffd84a:h.kind==='ctl'||h.kind==='ui'?0x4ade80:0x5ec8ff)})
+  else V3.ctrls.forEach((c,i)=>{if(V3.grab[i]){vrEndMark(i,null);try{vrHold(i)}catch(e){vrErr(e);delete V3.grab[i]}const w=platePt(ctrlRay(c));c.userData.ray.scale.z=w?w.dist:2.5;c.userData.ray.material.color.set(0xffa23a);return}
+    const h=vrTarget(ctrlRay(c));vrEndMark(i,c,h);c.userData.ray.scale.z=h?h.dist:2.5;c.userData.ray.material.color.set(!h?0xffd84a:h.kind==='ctl'||h.kind==='ui'?0x4ade80:0x5ec8ff)})
   {const xs=(V3.R.xr.isPresenting?1:0)+(V3.ar?2:0);if(V3.libSig!==palSignature()||V3.xrSig!==xs){V3.xrSig=xs;buildLibrary3D()}}
   for(const d of V3.drawers||[]){const z=d.userData.open?.3:0;if(Math.abs(d.position.z-d.userData.z0-z)>1e-4)d.position.z+=(d.userData.z0+z-d.position.z)*.18}
-  sync3D(now);V3.R.render(V3.scene,V3.cam)}
+  rollGuide3D();sync3D(now);V3.R.render(V3.scene,V3.cam)}
 $('b3d').onclick=toggle3D;$('bVR').onclick=()=>enterVR(false);$('bAR').onclick=()=>enterVR(true);
 
 drawPlate();buildPalette();
