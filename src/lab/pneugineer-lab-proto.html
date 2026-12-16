@@ -2361,8 +2361,13 @@ function vrGrab(ctl,i){if(V3.grab[i])return;const ray=ctrlRay(ctl),h=vrTarget(ra
     pushUndo();V3.grab[i]={kind:'tube',from:{c:h.c.id,k:h.p.k},len:null,col:'blue',cur:h.pw};buzz(i,.5)}}
 // while held: follow the ray
 function vrHold(i){const g=V3.grab[i];if(!g)return;const ray=ctrlRay(V3.ctrls[i]),w=platePt(ray),on=onPlate3(w);
-  if(g.kind==='comp'){const c=g.c,lh=V3.lib&&ray.intersectObject(V3.lib,true)[0];const ret=!!lh&&(!on||lh.distance<w.dist);
-    if(ret&&!g.ret)vrToast('Let go to put it back in the library');g.ret=ret;if(ret||!on)return;
+  // back to the library: on Easy anywhere on the board will do; on Medium and Hard only the part's
+  // own place on it - let go anywhere else on the board and the cleaner has a word with you
+  if(g.kind==='comp'){const c=g.c,lh=V3.lib&&ray.intersectObject(V3.lib,true)[0],over=!!lh&&(!on||lh.distance<(w?w.dist:1e9));
+    const sh=over&&ray.intersectObjects(V3.libHits||[],false)[0],slot=sh&&sh.object.userData.lib,
+      exact=!!slot&&slot.t===c.type&&!!(slot.over&&slot.over.mir)===!!c.cfg.mir,ret=over&&(M.level==='easy'||exact);
+    if(ret&&!g.ret){vrToast(M.level==='easy'?'Let go to put it back in the library':'Its place – let go to put it back');buzz(i,.3)}
+    g.ret=ret;g.wrong=over&&!ret;if(over||!on)return;
     const nx=Math.round(w.x-g.ox),ny=Math.round((w.y-g.oy)/SLOT)*SLOT;
     if(nx!==c.x||ny!==c.y){const ox=c.x,oy=c.y;c.x=nx;c.y=ny;if(fitTubes(c)){g.moved=true;dirty=true}else{c.x=ox;c.y=oy;if(!g.warned){g.warned=1;vrToast('A tube is too short to move it further');buzz(i,.2)}}}
     return}
@@ -2385,6 +2390,8 @@ function vrTubePreview(g){const T=V3.T;if(g.prev){V3.plate.remove(g.prev);g.prev
   g.prev=new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),24,.0028,7,false),mat);V3.plate.add(g.prev)}
 function vrDrop(i){const g=V3.grab[i];if(!g)return;delete V3.grab[i];
   if(g.kind==='comp'){const c=g.c;VRHELD.delete(c);if(g.relock&&!g.ret)c.locked=true;
+    if(g.wrong&&!g.ret){vrToast('The cleaner: “Your mum doesn’t work here – clean up after yourself!” Put it back in its own place.');buzz(i,.8);
+      if(g.moved){undoS.push(g.snap);redoS=[];updBtns();dirty=true}return}
     if(g.ret){Object.assign(c,JSON.parse(g.snap).comps.find(q=>q.id===c.id)||{});undoS.push(g.snap);redoS=[];updBtns();removeComp(c);select(null);dirty=true;buzz(i,.4);return}
     if(g.moved){if(c.type==='roll')glideToCam(c);undoS.push(g.snap);redoS=[];updBtns();dirty=true;buzz(i,.3);
       if(M.level!=='easy'&&!c.locked&&!V3.toldLock){V3.toldLock=true;vrToast('Fasten it: press the blue knob with the trigger')}}
