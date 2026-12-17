@@ -255,7 +255,7 @@ html.light .sw.on{outline-color:#111}
   <h4>How to</h4>
   <ul class="help">
     <li>Drag components from the drawer onto the plate.</li>
-    <li>Drag from one <b>fitting</b> to another to lay a tube. Grab a tube end to move it or pull it off – dropped in free space it stays loose. A tube with both ends loose moves as one piece. A tube plugged in at one end only drops and hangs from its fitting when the simulation starts, or if it is left unplugged for a while.</li>
+    <li>Drag from one <b>fitting</b> to another to lay a tube. Grab a tube end to move it or pull it off – dropped in free space it stays loose. A tube with both ends loose moves as one piece. A tube plugged in at one end only drops and hangs from its fitting when the simulation starts, or if it is left unplugged for a while; a tube with both ends loose falls to the bottom of the plate.</li>
     <li>Grab a tube in the middle and drag to steer where it runs; the mouse wheel over it twists it; double-click resets.</li>
     <li>Deleting a component leaves its tubes lying loose so they can be plugged into a new one.</li>
     <li>Open the air on the service unit (or press Start) to run the simulation – closing it stops it.</li>
@@ -2222,14 +2222,24 @@ try{setTheme(EMBED?'dark':(localStorage.getItem('pglab-theme')||'dark'),false)}c
 // fitting like a pendulum, then comes to rest straight below it (on the plate's bottom edge if it
 // is longer than that). Not at once - while you are still laying it out it stays where you put it;
 // it drops when the simulation starts, or when it has been left unplugged for HANGDELAY. Tubes held
-// by the mouse or a hand are left alone; a tube with both ends loose has nothing to hang from.
+// by the mouse or a hand are left alone. A tube with both ends loose has nothing to hang from: it
+// falls (same rule) and ends up lying along the plate's bottom edge.
 const HANG=new WeakMap(),HANGDELAY=20000; // ms
 function tubeHeld(t){if(drag&&drag.t===t)return true;for(const k in V3.grab){const g=V3.grab[k];if(g&&g.t===t)return true}return false}
+// a tube loose at both ends drops; the end that lands first stays, the other swings down beside it
+function fallTube(t,h,dt,G){const B=PLATE.h-6,a=t.a,b=t.b;if(a.y>=B-.01&&b.y>=B-.01){h.vy=0;return false}
+  const L=Math.hypot(b.x-a.x,b.y-a.y);h.vy=Math.min(h.vy+G*dt,4000);const dy=h.vy*dt;
+  const lo=a.y>=b.y?a:b,hi=lo===a?b:a;
+  if(lo.y<B-.01){lo.y=Math.min(B,lo.y+dy);hi.y=Math.min(B,hi.y+dy);return true}
+  // lowest end is down: the other comes down round it, keeping the tube's length
+  const sx=Math.sign(hi.x-lo.x)||1;hi.y=Math.min(B,hi.y+dy);hi.x=clamp(lo.x+sx*Math.sqrt(Math.max(0,L*L-(hi.y-lo.y)**2)),6,PLATE.w-6);
+  if(t.pull)t.pull=null;return true}
 function hangStep(dt,now){let moved=false;const GRAV=9.81/S3; // plate units per s²
   for(const t of M.tubes){const fa=!isPort(t.a),fb=!isPort(t.b);let h=HANG.get(t);
-    if(fa===fb||tubeHeld(t)){if(h){h.since=now;h.go=false;h.w=0}continue}
-    if(!h){h={w:0,since:now,go:false};HANG.set(t,h)}
+    if((!fa&&!fb)||tubeHeld(t)){if(h){h.since=now;h.go=false;h.w=0;h.vy=0}continue}
+    if(!h){h={w:0,vy:0,since:now,go:false};HANG.set(t,h)}
     if(!h.go){if(running||now-h.since>HANGDELAY)h.go=true;else continue}
+    if(fa&&fb){if(fallTube(t,h,dt,GRAV))moved=true;continue}
     const A=endWorld(fa?t.b:t.a),F=fa?t.a:t.b;if(!A)continue;let rx=F.x-A.x,ry=F.y-A.y;const L=Math.hypot(rx,ry);if(L<15)continue;
     let th=Math.atan2(rx,ry);if(Math.abs(th)<.003&&Math.abs(h.w)<.02){h.w=0;continue}
     if(t.pull){t.pull=null}
@@ -2709,7 +2719,7 @@ function vrDrop(i){const g=V3.grab[i];if(!g)return;delete V3.grab[i];
     else{undoS.pop()}
     if(g.tooFar)vrToast('The tube does not reach that far');updBtns();dirty=true}}
 V3.gs=[false,false];
-const LAB_BUILD='v16'; // shown in the headset, to tell which version a cached browser runs
+const LAB_BUILD='v17'; // shown in the headset, to tell which version a cached browser runs
 function vrErr(e){console.error(e);vrToast('Error: '+(e&&e.message||e))}
 function gripOn(i){if(V3.gs[i])return;V3.gs[i]=true;V3.gN=(V3.gN||0)+1;try{vrGrab(V3.ctrls[i],i,true)}catch(e){vrErr(e)}}
 function gripOff(i){if(!V3.gs[i])return;V3.gs[i]=false;if(V3.tg[i])return;try{vrDrop(i)}catch(e){vrErr(e)}}
