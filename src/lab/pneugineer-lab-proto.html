@@ -222,7 +222,7 @@ html.light .sw.on{outline-color:#111}
   <h4>How to</h4>
   <ul class="help">
     <li>Drag components from the drawer onto the plate.</li>
-    <li>Drag from one <b>fitting</b> to another to lay a tube. Grab a tube end to move it or pull it off – dropped in free space it stays loose. A tube with both ends loose moves as one piece.</li>
+    <li>Drag from one <b>fitting</b> to another to lay a tube. Grab a tube end to move it or pull it off – dropped in free space it stays loose. A tube with both ends loose moves as one piece. A tube plugged in at one end only drops and hangs from its fitting when the simulation starts, or if it is left unplugged for a while.</li>
     <li>Grab a tube in the middle and drag to steer where it runs; the mouse wheel over it twists it; double-click resets.</li>
     <li>Deleting a component leaves its tubes lying loose so they can be plugged into a new one.</li>
     <li>Open the air on the service unit (or press Start) to run the simulation – closing it stops it.</li>
@@ -2184,10 +2184,33 @@ try{setTheme(EMBED?'dark':(localStorage.getItem('pglab-theme')||'dark'),false)}c
     g.addEventListener('dblclick',()=>{W[side]=side==='l'?236:260;apply();save()})}
   addEventListener('resize',apply);apply()})();
 // ------------------------------------------------------------------ start
+// ------------------------------------------------------------------ hanging tubes
+// The plate stands upright, so a tube plugged in at one end only swings down and hangs from its
+// fitting like a pendulum, then comes to rest straight below it (on the plate's bottom edge if it
+// is longer than that). Not at once - while you are still laying it out it stays where you put it;
+// it drops when the simulation starts, or when it has been left unplugged for HANGDELAY. Tubes held
+// by the mouse or a hand are left alone; a tube with both ends loose has nothing to hang from.
+const HANG=new WeakMap(),HANGDELAY=20000; // ms
+function tubeHeld(t){if(drag&&drag.t===t)return true;for(const k in V3.grab){const g=V3.grab[k];if(g&&g.t===t)return true}return false}
+function hangStep(dt,now){let moved=false;const GRAV=9.81/S3; // plate units per s²
+  for(const t of M.tubes){const fa=!isPort(t.a),fb=!isPort(t.b);let h=HANG.get(t);
+    if(fa===fb||tubeHeld(t)){if(h){h.since=now;h.go=false;h.w=0}continue}
+    if(!h){h={w:0,since:now,go:false};HANG.set(t,h)}
+    if(!h.go){if(running||now-h.since>HANGDELAY)h.go=true;else continue}
+    const A=endWorld(fa?t.b:t.a),F=fa?t.a:t.b;if(!A)continue;let rx=F.x-A.x,ry=F.y-A.y;const L=Math.hypot(rx,ry);if(L<15)continue;
+    let th=Math.atan2(rx,ry);if(Math.abs(th)<.003&&Math.abs(h.w)<.02){h.w=0;continue}
+    if(t.pull){t.pull=null}
+    const k=GRAV/Math.max(L,40);h.w+=(-k*Math.sin(th)-3.2*h.w)*dt;th+=h.w*dt;
+    let nx=A.x+L*Math.sin(th),ny=A.y+L*Math.cos(th);
+    if(ny>PLATE.h-6){ny=PLATE.h-6;h.w*=.5}nx=clamp(nx,6,PLATE.w-6);ny=Math.max(6,ny);
+    if(Math.hypot(nx-F.x,ny-F.y)<.05&&Math.abs(h.w)<.02){h.w=0;continue}
+    F.x=nx;F.y=ny;moved=true}
+  return moved}
 function tick(){
   const now=performance.now();let fdt=Math.min(.05,(now-(loop.t||now))/1000);loop.t=now;
   if(running&&!paused){dropLoose();const n=Math.max(1,Math.round(fdt/(1/240)));for(let i=0;i<n;i++)simStep(fdt/n)}
   if(M.comps.some(c=>c.fall&&!c.fall.rest)){fallStep(Math.min(fdt,1/30));dirty=true}
+  {const st=Math.max(1,Math.ceil(fdt/(1/120)));let mv=false;for(let i=0;i<st;i++)mv=hangStep(fdt/st,now)||mv;if(mv)dirty=true}
   if(noiseGain&&AC){let lvl=0;for(const k of hissKeys)lvl+=.5;noiseGain.gain.setTargetAtTime(running&&!paused?Math.min(.18,lvl*.05):0,AC.currentTime,.05)}
   if(!running)camHits();render();renderSchem();if(palSignature()!==palSig)buildPalette();
   if(dirty){dirty=false;if(EMBED)postState();else try{localStorage.setItem('pglab-v2',snapshot())}catch{}}
@@ -2653,7 +2676,7 @@ function vrDrop(i){const g=V3.grab[i];if(!g)return;delete V3.grab[i];
     else{undoS.pop()}
     if(g.tooFar)vrToast('The tube does not reach that far');updBtns();dirty=true}}
 V3.gs=[false,false];
-const LAB_BUILD='v15'; // shown in the headset, to tell which version a cached browser runs
+const LAB_BUILD='v16'; // shown in the headset, to tell which version a cached browser runs
 function vrErr(e){console.error(e);vrToast('Error: '+(e&&e.message||e))}
 function gripOn(i){if(V3.gs[i])return;V3.gs[i]=true;V3.gN=(V3.gN||0)+1;try{vrGrab(V3.ctrls[i],i,true)}catch(e){vrErr(e)}}
 function gripOff(i){if(!V3.gs[i])return;V3.gs[i]=false;if(V3.tg[i])return;try{vrDrop(i)}catch(e){vrErr(e)}}
