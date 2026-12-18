@@ -81,6 +81,17 @@ jobs:
           i = html.index(m) + len(m) if m in html[:2000] else html.index('<head>') + len('<head>')
           open(out, 'w', encoding='utf-8').write(html[:i] + shim + html[i:])
           PY
+      # The installable-app files (manifest, service worker, icons) go beside dev's page too; the dev
+      # copy installs as its own app, "PneuGineer (dev)". Its service worker's scope is dev/, and the
+      # main site's worker leaves dev/ alone.
+      - name: PWA files for dev
+        run: |
+          for f in manifest.webmanifest sw.js icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png; do
+            if [ -f "devsrc/dist/$f" ]; then cp "devsrc/dist/$f" dist/dev/; fi
+          done
+          if [ -f dist/dev/manifest.webmanifest ]; then
+            sed -i 's/"name": "PneuGineer"/"name": "PneuGineer (dev)"/; s/"short_name": "PneuGineer"/"short_name": "PneuGineer dev"/' dist/dev/manifest.webmanifest
+          fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
