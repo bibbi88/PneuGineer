@@ -1,3 +1,4 @@
+/* global self, caches, URL, Response, location, fetch */
 // PneuGineer service worker: makes the app installable and lets it start offline.
 // The whole app is one self-contained index.html, so caching that page (plus the manifest and
 // icons) is all it needs. The page is fetched network-first, so an online start always gets the
