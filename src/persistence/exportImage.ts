@@ -1,3 +1,4 @@
+import { dxfBytes, svgToDxf } from './exportDxf';
 import { appState } from '../app/AppState';
 import { computeContentBounds, type WorldBounds } from '../geometry/contentBounds';
 import { buildPdfPages, MM, type PdfImage, type PdfPage } from './pdfWriter';
@@ -221,6 +222,28 @@ export function exportProjectAsSvg(
   scaleSvg(svg, zoom);
   const serialized = new XMLSerializer().serializeToString(svg);
   download(new Blob([serialized], { type: 'image/svg+xml' }), `${name}.svg`);
+}
+
+/** The circuit on the canvas now, cropped to `region`, as a DXF file's contents. */
+export function dxfBlob(
+  connLayer: SVGSVGElement,
+  frameLayer: SVGSVGElement | null,
+  region: ExportRegion,
+  zoom = 1,
+): Blob {
+  // A drawing has no edge to be cropped at, unless a region was picked.
+  const dxf = svgToDxf(buildExportSvg(connLayer, frameLayer, region), zoom, region !== 'auto');
+  return new Blob([dxfBytes(dxf) as BlobPart], { type: 'image/vnd.dxf' });
+}
+
+export function exportProjectAsDxf(
+  name: string,
+  connLayer: SVGSVGElement,
+  frameLayer: SVGSVGElement | null,
+  region: ExportRegion,
+  zoom = 1,
+): void {
+  download(dxfBlob(connLayer, frameLayer, region, zoom), `${name}.dxf`);
 }
 
 /** Draws the export svg onto a canvas `scale` times its own size. */

@@ -22,13 +22,14 @@ import {
   pngBlob,
   renderPdfPage,
   svgBlob,
+  dxfBlob,
   type ExportRegion,
   type PdfPaper,
 } from '../persistence/exportImage';
 import { getPageFrameWorldBounds } from './pageFrame';
 import { exportZoom, renderExportZoom, type ExportZoomState } from './exportZoom';
 
-export type ManyFormat = 'pdfOne' | 'pdfEach' | 'png' | 'svg';
+export type ManyFormat = 'pdfOne' | 'pdfEach' | 'png' | 'svg' | 'dxf';
 /** The area of each circuit: its page frame (all content without one), or all content. */
 export type ManyPart = 'frameOrContent' | 'content';
 export type ManyPaper = 'frame' | PdfPaper;
@@ -132,7 +133,7 @@ export async function buildExports(
               maxY: frame.maxY + FRAME_PADDING,
             }
           : 'auto';
-      const isImage = opts.format === 'png' || opts.format === 'svg';
+      const isImage = opts.format !== 'pdfOne' && opts.format !== 'pdfEach';
       const zoom = exportZoom(set.zoom, isImage);
       if (opts.format === 'pdfOne' || opts.format === 'pdfEach') {
         const paper: PdfPaper =
@@ -146,6 +147,11 @@ export async function buildExports(
       } else if (opts.format === 'png') {
         const blob = await pngBlob(connLayer, frameLayer, region, zoom ?? 1);
         if (blob) result.files.push({ name: fileName(doc.name, 'png'), blob });
+      } else if (opts.format === 'dxf') {
+        result.files.push({
+          name: fileName(doc.name, 'dxf'),
+          blob: dxfBlob(connLayer, frameLayer, region, zoom ?? 1),
+        });
       } else {
         result.files.push({
           name: fileName(doc.name, 'svg'),
@@ -508,6 +514,7 @@ export function openExportManyDialog(connLayer: SVGSVGElement, frameLayer: SVGSV
       { value: 'pdfEach', label: 'PDF - a file per circuit' },
       { value: 'png', label: 'PNG images - a file per circuit' },
       { value: 'svg', label: 'SVG drawings - a file per circuit' },
+      { value: 'dxf', label: 'DXF drawings for CAD - a file per circuit' },
     ];
     for (const f of formats) {
       body.appendChild(

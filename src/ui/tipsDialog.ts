@@ -151,6 +151,9 @@ const TIP_SECTIONS: TipSection[] = [
       'Export (the toolbar’s download icon) opens a dialog with a live preview and a choice of ' +
         'what to crop to: Everything, the page frame, or whatever’s currently in view.',
       'To export just part of a diagram, pan/zoom to that region first, then pick "Current view".',
+      'Export as DXF makes a drawing for CAD programs, in mm: at 100 % the page frame is the real ' +
+        'size of its sheet. Working lines, control lines, symbols, text and the frame are on ' +
+        'layers of their own. Pictures are left out.',
     ],
   },
 ];

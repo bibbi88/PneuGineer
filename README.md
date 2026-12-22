@@ -35,9 +35,9 @@ modeled as a simple pressurized/not-pressurized graph, not real fluid dynamics.
 - **Save** writes back to the circuit's file once it has one (Chrome, Edge, the desktop app);
   the ▾ beside it has Save as and Save all. **Open**'s ▾ lists the five most recent files and
   the examples.
-- **Export** the circuit as PDF, SVG or PNG, with a zoom (fit to page, or 25-400 %). The ▾
+- **Export** the circuit as PDF, SVG, PNG or DXF (for CAD, in mm), with a zoom (fit to page, or 25-400 %). The ▾
   beside it has **Export several circuits**: tick which open circuits, one PDF with a page each,
-  a PDF each, or PNG/SVG images, with a page preview and settings of its own per circuit.
+  a PDF each, or PNG/SVG/DXF files, with a page preview and settings of its own per circuit.
 - **Diagrams** (toolbar) plots what each run recorded - cylinder position, speed, chamber
   pressures, force and air used, the supply's air, flow meters, valves switching over, and every
   sensor, relay and solenoid - between any two events (e.g. from A0 turning off to it turning on

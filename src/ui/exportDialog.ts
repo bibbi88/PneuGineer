@@ -7,6 +7,7 @@ import {
   exportProjectAsSvg,
   exportProjectAsPng,
   exportProjectAsPdf,
+  exportProjectAsDxf,
   type ExportRegion,
   type PdfPaper,
 } from '../persistence/exportImage';
@@ -133,6 +134,10 @@ export function openExportDialog(
   const pdfBtn = document.createElement('button');
   pdfBtn.className = 'btn';
   pdfBtn.textContent = 'Export as PDF';
+  const dxfBtn = document.createElement('button');
+  dxfBtn.className = 'btn';
+  dxfBtn.textContent = 'Export as DXF';
+  dxfBtn.title = 'A drawing for CAD programs, in mm';
   // The PDF's paper - the page frame's own size when there is one, A4 otherwise. The drawing is
   // fitted onto it, turned to whichever orientation suits it.
   const paperSelect = document.createElement('select');
@@ -150,7 +155,7 @@ export function openExportDialog(
   cancelBtn.className = 'btn';
   cancelBtn.textContent = 'Cancel';
   cancelBtn.addEventListener('click', () => close());
-  buttonRow.append(svgBtn, pngBtn, pdfBtn, paperSelect, cancelBtn);
+  buttonRow.append(svgBtn, pngBtn, dxfBtn, pdfBtn, paperSelect, cancelBtn);
   dialog.appendChild(buttonRow);
 
   function close(): void {
@@ -188,11 +193,13 @@ export function openExportDialog(
       svgBtn.disabled = true;
       pngBtn.disabled = true;
       pdfBtn.disabled = true;
+      dxfBtn.disabled = true;
       return;
     }
     svgBtn.disabled = false;
     pngBtn.disabled = false;
     pdfBtn.disabled = false;
+    dxfBtn.disabled = false;
     const region = resolveRegion(choice, viewport, workspaceEl);
     const preview = buildExportSvg(connLayer, frameLayer, region);
     preview.classList.add('exportPreviewSvg');
@@ -211,6 +218,17 @@ export function openExportDialog(
   });
   pngBtn.addEventListener('click', () => {
     void exportProjectAsPng(
+      name,
+      connLayer,
+      frameLayer,
+      resolveRegion(choice, viewport, workspaceEl),
+      exportZoom(zoom, true),
+    );
+    close();
+  });
+
+  dxfBtn.addEventListener('click', () => {
+    exportProjectAsDxf(
       name,
       connLayer,
       frameLayer,
