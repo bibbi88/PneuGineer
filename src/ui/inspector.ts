@@ -1,4 +1,7 @@
 import type { Component } from '../core/types';
+import { PORT_END_LABELS, type SilencerOption } from '../components/shared/silencer';
+import { FLOW_ARROWS_LABELS, type FlowArrows } from '../components/shared/cells52';
+import { BUTTON_HEAD_LABELS, type ButtonHead } from '../components/shared/buttonSymbol';
 import {
   DEFAULT_EFFICIENCY_PCT,
   MAX_EFFICIENCY_PCT,
@@ -167,9 +170,8 @@ interface CylinderModeField {
   kind: 'cylinderMode';
 }
 
-/** Whether a muffler symbol is attached directly to one of this valve's exhaust ports - a plain
- * snapshot key/value like `number`/`text`, just rendered as a None/Silencer dropdown instead of
- * a free-form input. `port` is the actual port key this attaches to (e.g. "3"), checked against
+/** What one of this valve's exhaust ports ends in - an open port, a plain exhaust or a silencer
+ * (shared/silencer.ts) - a plain snapshot key/value, rendered as a dropdown. `port` is the actual port key this attaches to (e.g. "3"), checked against
  * live wiring before a silencer is allowed on - a port already carrying a wire can't also take
  * one, since the two occupy the same physical connection point. */
 interface SilencerField {
@@ -261,9 +263,30 @@ const ELEC_COIL_MODES: Array<{ type: string; label: string }> = [
  * configurable valve), then its exhaust silencers. */
 const VALVE_52_FIELDS: InspectorField[] = [
   { kind: 'valveConfigurator' },
-  { kind: 'silencer', key: 'silencer3', port: '3', label: 'Port 3 silencer' },
-  { kind: 'silencer', key: 'silencer5', port: '5', label: 'Port 5 silencer' },
+  { kind: 'silencer', key: 'silencer3', port: '3', label: 'Port 3 end' },
+  { kind: 'silencer', key: 'silencer5', port: '5', label: 'Port 5 end' },
 ];
+
+const FLOW_ARROWS_FIELD: InspectorField = {
+  kind: 'select',
+  key: 'flowArrows',
+  label: 'Flow arrows',
+  options: (Object.keys(FLOW_ARROWS_LABELS) as FlowArrows[]).map((value) => ({
+    value,
+    label: FLOW_ARROWS_LABELS[value],
+  })),
+};
+const VALVE_52_ONLY_FIELDS: InspectorField[] = [...VALVE_52_FIELDS, FLOW_ARROWS_FIELD];
+
+const BUTTON_HEAD_FIELD: InspectorField = {
+  kind: 'select',
+  key: 'buttonHead',
+  label: 'Button symbol',
+  options: (Object.keys(BUTTON_HEAD_LABELS) as ButtonHead[]).map((value) => ({
+    value,
+    label: BUTTON_HEAD_LABELS[value],
+  })),
+};
 
 const INSPECTOR_FIELDS: Record<string, InspectorField[]> = {
   [ONE_WAY_FLOW_CONTROL_VALVE_TYPE]: [
@@ -271,8 +294,8 @@ const INSPECTOR_FIELDS: Record<string, InspectorField[]> = {
   ],
   [THROTTLE_VALVE_TYPE]: [
     { kind: 'number', key: 'flowPct', label: 'Flow %', min: 0, max: 100, step: 5 },
-    { kind: 'silencer', key: 'silencerIN', port: 'IN', label: 'IN silencer' },
-    { kind: 'silencer', key: 'silencerOUT', port: 'OUT', label: 'OUT silencer' },
+    { kind: 'silencer', key: 'silencerIN', port: 'IN', label: 'IN end' },
+    { kind: 'silencer', key: 'silencerOUT', port: 'OUT', label: 'OUT end' },
   ],
   [PRESSURE_REDUCING_VALVE_TYPE]: [
     {
@@ -291,11 +314,11 @@ const INSPECTOR_FIELDS: Record<string, InspectorField[]> = {
     { kind: 'number', key: 'delaySec', label: 'Delay (s)', min: 0, max: 30, step: 0.1 },
     { kind: 'checkbox', key: 'normallyOpen', label: 'Normally open (NO)' },
     { kind: 'checkbox', key: 'offDelay', label: 'Off-delay' },
-    { kind: 'silencer', key: 'silencer3', port: '3', label: 'Port 3 silencer' },
+    { kind: 'silencer', key: 'silencer3', port: '3', label: 'Port 3 end' },
   ],
   [COUNTER_TYPE]: [
     { kind: 'number', key: 'preset', label: 'Preset count', min: 1, max: MAX_PRESET, step: 1 },
-    { kind: 'silencer', key: 'silencer3', port: '3', label: 'Port 3 silencer' },
+    { kind: 'silencer', key: 'silencer3', port: '3', label: 'Port 3 end' },
   ],
   [PRESSURE_SEQUENCE_VALVE_TYPE]: [
     {
@@ -306,12 +329,13 @@ const INSPECTOR_FIELDS: Record<string, InspectorField[]> = {
       max: 6,
       step: 0.1,
     },
-    { kind: 'silencer', key: 'silencer3', port: '3', label: 'Port 3 silencer' },
+    { kind: 'silencer', key: 'silencer3', port: '3', label: 'Port 3 end' },
   ],
   [PUSH_BUTTON_32_TYPE]: [
     { kind: 'actuatorMode', label: 'Control mode', options: ACTUATOR_MODES },
     { kind: 'checkbox', key: 'normallyOpen', label: 'Normally open (NO)' },
-    { kind: 'silencer', key: 'silencer3', port: '3', label: 'Port 3 silencer' },
+    BUTTON_HEAD_FIELD,
+    { kind: 'silencer', key: 'silencer3', port: '3', label: 'Port 3 end' },
   ],
   [LIMIT_VALVE_32_TYPE]: [
     { kind: 'actuatorMode', label: 'Control mode', options: ACTUATOR_MODES },
@@ -326,16 +350,16 @@ const INSPECTOR_FIELDS: Record<string, InspectorField[]> = {
         label: ROLLER_KIND_LABELS[value],
       })),
     },
-    { kind: 'silencer', key: 'silencer3', port: '3', label: 'Port 3 silencer' },
+    { kind: 'silencer', key: 'silencer3', port: '3', label: 'Port 3 end' },
   ],
   [AIR_VALVE_32_TYPE]: [
     { kind: 'actuatorMode', label: 'Control mode', options: ACTUATOR_MODES },
     { kind: 'checkbox', key: 'normallyOpen', label: 'Normally open (NO)' },
-    { kind: 'silencer', key: 'silencer3', port: '3', label: 'Port 3 silencer' },
+    { kind: 'silencer', key: 'silencer3', port: '3', label: 'Port 3 end' },
   ],
-  [VALVE_52_TYPE]: VALVE_52_FIELDS,
-  [VALVE_52_MONO_TYPE]: VALVE_52_FIELDS,
-  [VALVE_52_CONFIGURABLE_TYPE]: VALVE_52_FIELDS,
+  [VALVE_52_TYPE]: VALVE_52_ONLY_FIELDS,
+  [VALVE_52_MONO_TYPE]: VALVE_52_ONLY_FIELDS,
+  [VALVE_52_CONFIGURABLE_TYPE]: VALVE_52_ONLY_FIELDS,
   [VALVE_53_CONFIGURABLE_TYPE]: VALVE_52_FIELDS,
   [VALVE_53_MONO_TYPE]: VALVE_52_FIELDS,
   [CYLINDER_DOUBLE_TYPE]: [
@@ -415,8 +439,8 @@ const INSPECTOR_FIELDS: Record<string, InspectorField[]> = {
     { kind: 'actuatorMode', label: 'Type', options: ELEC_COIL_MODES },
     { kind: 'text', key: 'key', label: 'Name - same as the valve coil it drives (e.g. Y1)' },
   ],
-  [VALVE_52_SOLENOID_TYPE]: VALVE_52_FIELDS,
-  [VALVE_52_SOLENOID_DOUBLE_TYPE]: VALVE_52_FIELDS,
+  [VALVE_52_SOLENOID_TYPE]: VALVE_52_ONLY_FIELDS,
+  [VALVE_52_SOLENOID_DOUBLE_TYPE]: VALVE_52_ONLY_FIELDS,
   [VALVE_53_SOLENOID_TYPE]: VALVE_52_FIELDS,
 };
 
@@ -845,11 +869,6 @@ function renderCylinderModeField(
   container.appendChild(row);
 }
 
-const SILENCER_OPTIONS: Array<{ value: 'none' | 'silencer'; label: string }> = [
-  { value: 'none', label: 'None' },
-  { value: 'silencer', label: 'Silencer' },
-];
-
 function isPortWired(compId: number, port: string): boolean {
   return appState.connections.some(
     (c) =>
@@ -870,20 +889,17 @@ function renderSilencerField(
   span.textContent = resolveLabel(field.label, comp);
 
   const select = document.createElement('select');
-  for (const opt of SILENCER_OPTIONS) {
-    const option = document.createElement('option');
-    option.value = opt.value;
-    option.textContent = opt.label;
-    select.appendChild(option);
+  for (const value of Object.keys(PORT_END_LABELS) as SilencerOption[]) {
+    select.appendChild(new Option(PORT_END_LABELS[value], value));
   }
   const current = (snap[field.key] as string) ?? 'none';
   select.value = current;
 
   select.addEventListener('change', () => {
-    // A wired port is already physically occupied - a silencer can't also go there. Attaching a
-    // wire to an already-silenced port is separately blocked at the port itself (see
-    // shared/silencer.ts's setSilencerState, which disables the port while a silencer is on).
-    if (select.value === 'silencer' && isPortWired(comp.id, field.port)) {
+    // A wired port is already physically occupied - nothing else can go there. Attaching a
+    // wire to an already-occupied port is separately blocked at the port itself (see
+    // shared/silencer.ts's setSilencerState, which disables the port while an end is on).
+    if (select.value !== 'none' && isPortWired(comp.id, field.port)) {
       flashRejected(select, current);
       return;
     }

@@ -89,13 +89,17 @@ export const CYLINDER_SINGLE_DEFAULT_GEOMETRY: CylinderSingleGeometry = {
   pistonTravelStartInset: 10,
   pistonTravelEndInset: 20,
   pistonToRodGap: 6,
-  rodHeight: 6,
+  rodHeight: 8,
   rodTipInset: 10,
   rodTipWidth: 10,
   rodTipHeight: 12,
   springCoils: 6,
   springAmplitude: 18,
 };
+
+/** Piston and rod: outlines, as ISO 1219-1 draws them. The rod runs to the end of its tip
+ * (rodTipWidth - where the sensors read it, and the cutaway's rod end). */
+const OUTLINE = { fill: '#fff', stroke: '#111', 'stroke-width': 1.6 };
 
 /** Piston/rod/tip x-layout for a given stroke position (0..1) - kept separate from the static
  * body draw so the live simulation can recompute it every frame without redrawing anything else. */
@@ -108,7 +112,7 @@ export function computeCylinderSinglePistonLayout(
   const px = travelStart + pos * DRAWN_STROKE_SHARE * (travelEnd - travelStart);
   const rodX = px + geo.pistonToRodGap;
   const tipX = px + (geo.w - geo.rodTipInset);
-  return { px, rodX, rodWidth: Math.max(0, tipX - rodX), tipX };
+  return { px, rodX, rodWidth: Math.max(0, tipX + geo.rodTipWidth - rodX), tipX };
 }
 
 /** Closest, px, the spring's zigs get to one another before it drops a coil. */
@@ -149,9 +153,9 @@ export function drawCylinderSingleBody(
 ): {
   piston: SVGRectElement;
   rod: SVGRectElement;
-  rodTip: SVGRectElement;
   spring: SVGPathElement;
   leadA: SVGLineElement;
+  vent: SVGPathElement;
   capPortX: number;
   rodPortX: number;
 } {
@@ -170,21 +174,14 @@ export function drawCylinderSingleBody(
     y: 0,
     width: geo.pistonWidth,
     height: geo.h,
-    fill: '#888',
+    ...OUTLINE,
   });
   const rod = createSvgEl('rect', {
     x: layout.rodX,
     y: geo.h / 2 - geo.rodHeight / 2,
     width: layout.rodWidth,
     height: geo.rodHeight,
-    fill: '#888',
-  });
-  const rodTip = createSvgEl('rect', {
-    x: layout.tipX,
-    y: geo.h / 2 - geo.rodTipHeight / 2,
-    width: geo.rodTipWidth,
-    height: geo.rodTipHeight,
-    fill: '#666',
+    ...OUTLINE,
   });
 
   // The return spring, drawn before the rod so its coils pass behind it - a spring around
@@ -212,9 +209,18 @@ export function drawCylinderSingleBody(
     stroke: '#111',
     'stroke-width': 2,
   });
-  g.append(body, spring, piston, rod, rodTip, leadA);
+  // The spring side breathes to atmosphere: a small exhaust at the end without the port (moved
+  // there in updatePortSide()).
+  const vent = createSvgEl('path', {
+    d: `M 0 ${geo.h} v 4 M -5 ${geo.h + 4} h 10 l -5 8 z`,
+    transform: `translate(${rodPortX},0)`,
+    fill: '#fff',
+    stroke: '#111',
+    'stroke-width': 1.5,
+  });
+  g.append(body, spring, piston, rod, leadA, vent);
 
-  return { piston, rod, rodTip, spring, leadA, capPortX, rodPortX };
+  return { piston, rod, spring, leadA, vent, capPortX, rodPortX };
 }
 
 type CylinderMode = 'push' | 'pull';
@@ -246,7 +252,7 @@ export function createCylinderSingle(compLayer: HTMLElement, x: number, y: numbe
   shell.setNameVisible(true);
 
   const g = createSvgEl('g', { transform: `translate(${geo.gx},${geo.gy})` });
-  const { piston, rod, rodTip, spring, leadA, capPortX, rodPortX } = drawCylinderSingleBody(g, geo);
+  const { piston, rod, spring, leadA, vent, capPortX, rodPortX } = drawCylinderSingleBody(g, geo);
   // The cutaway view (app/componentView.ts): the cylinder in section, its spring in one chamber.
   // (Its lead line to port A goes too: the cutaway's tube runs in instead.)
   const symbolArt = [...g.children];
@@ -343,7 +349,6 @@ export function createCylinderSingle(compLayer: HTMLElement, x: number, y: numbe
     setAttrIfChanged(piston, 'x', String(layout.px));
     setAttrIfChanged(rod, 'x', String(layout.rodX));
     setAttrIfChanged(rod, 'width', String(layout.rodWidth));
-    setAttrIfChanged(rodTip, 'x', String(layout.tipX));
     setAttrIfChanged(spring, 'd', cylinderSingleSpringPath(geo, pos, mode));
     cutaway.place(layout.px, layout.tipX);
     if (pos !== readerPos) readerDir = Math.sign(pos - readerPos);
@@ -367,6 +372,7 @@ export function createCylinderSingle(compLayer: HTMLElement, x: number, y: numbe
     leadA.setAttribute('x1', String(cx));
     leadA.setAttribute('x2', String(cx));
     ports.A.cx = cx;
+    vent.setAttribute('transform', `translate(${mode === 'push' ? rodPortX : capPortX},0)`);
     cutaway.setSingle(mode === 'push' ? 'rod' : 'cap', cx);
   }
   updatePortSide();

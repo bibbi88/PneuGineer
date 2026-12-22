@@ -11,6 +11,8 @@ import {
   SLIDING_VALVE_OFFSET_X,
   SLIDING_VALVE_OFFSET_Y,
 } from './shared/slidingValve32';
+import { buttonSymbol, readButtonHead, type ButtonHead } from './shared/buttonSymbol';
+import type { SilencerOption } from './shared/silencer';
 import { addSpringZigzag, SPRING_DEFAULT_GEOMETRY } from './shared/spring';
 
 export const PUSH_BUTTON_32_TYPE = 'pushButton32';
@@ -23,12 +25,6 @@ const SVG_H = SLIDING_VALVE_OFFSET_Y + SLIDING_VALVE_H + 34;
 const MID_X = SLIDING_VALVE_OFFSET_X + SLIDING_VALVE_W / 2;
 
 export interface PushButton32Geometry {
-  /** x of the actuator rod/fork, relative to the mover's own origin (negative = left of it). */
-  actuatorX: number;
-  actuatorTopInset: number;
-  actuatorBottomInset: number;
-  /** y of each fork bar, from the frame's top/bottom edge. */
-  forkYInset: number;
   /** Return spring - see SPRING_DEFAULT_GEOMETRY in shared/spring.ts, which every
    * valve's spring is drawn from so the symbol set shares one design. */
   springSpan: number;
@@ -38,44 +34,28 @@ export interface PushButton32Geometry {
 }
 
 export const PUSH_BUTTON_32_DEFAULT_GEOMETRY: PushButton32Geometry = {
-  actuatorX: -20,
-  actuatorTopInset: 10,
-  actuatorBottomInset: 10,
-  forkYInset: 20,
   springSpan: SPRING_DEFAULT_GEOMETRY.springSpan,
   springSegLen: SPRING_DEFAULT_GEOMETRY.springSegLen,
   springZigW: SPRING_DEFAULT_GEOMETRY.springZigW,
   springZigH: SPRING_DEFAULT_GEOMETRY.springZigH,
 };
 
-/** Draws the button's own actuator (rod + fork + spring) into the mover, matching the original
- * app's pushButton32 artwork. Coordinates are local to the mover, not the canvas. */
-export function drawPushButton32Actuator(mover: SVGGElement, geo: PushButton32Geometry): void {
-  const actuator = createSvgEl('line', {
-    x1: geo.actuatorX,
-    y1: geo.actuatorTopInset,
-    x2: geo.actuatorX,
-    y2: SLIDING_VALVE_H - geo.actuatorBottomInset,
-    stroke: '#111',
-    'stroke-width': 2,
-  });
-  const forkTop = createSvgEl('path', {
-    d: `M ${geo.actuatorX} ${geo.forkYInset} L 0 ${geo.forkYInset}`,
-    fill: 'none',
-    stroke: '#111',
-    'stroke-width': 2,
-  });
-  const forkBot = createSvgEl('path', {
-    d: `M ${geo.actuatorX} ${SLIDING_VALVE_H - geo.forkYInset} L 0 ${SLIDING_VALVE_H - geo.forkYInset}`,
-    fill: 'none',
-    stroke: '#111',
-    'stroke-width': 2,
-  });
+/** Draws the button's own actuator (arms + head) and the return spring into the mover. Coordinates
+ * are local to the mover, not the canvas. The head can be redrawn in its other style. */
+export function drawPushButton32Actuator(
+  mover: SVGGElement,
+  geo: PushButton32Geometry,
+): { setHead(head: ButtonHead): void } {
+  const button = createSvgEl('g');
+  const setHead = (head: ButtonHead): void =>
+    button.replaceChildren(...buttonSymbol('left', 0, SLIDING_VALVE_H / 2, head));
+  setHead('round');
   const spring = createSvgEl('g', {
     transform: `translate(${SLIDING_VALVE_W}, ${SLIDING_VALVE_H / 2})`,
   });
   addSpringZigzag(spring, 0, geo.springSpan, 0, 2, geo);
-  mover.append(forkTop, forkBot, actuator, spring);
+  mover.append(button, spring);
+  return { setHead };
 }
 
 export function createPushButton32(compLayer: HTMLElement, x: number, y: number): Component {
@@ -97,7 +77,8 @@ export function createPushButton32(compLayer: HTMLElement, x: number, y: number)
   );
   const valve = buildSlidingValve32Body(shell.svg, `arrow-push-${uid()}`);
   shell.followFrame(valve.mover, valve.rest.x, valve.rest.y);
-  drawPushButton32Actuator(valve.mover, geo);
+  const { setHead } = drawPushButton32Actuator(valve.mover, geo);
+  let buttonHead: ButtonHead = 'round';
 
   let active = false;
   // Swaps the two cells so the valve passes 1 -> 2 at rest and vents 2 -> 3 when pressed, the
@@ -142,6 +123,7 @@ export function createPushButton32(compLayer: HTMLElement, x: number, y: number)
         showName: shell.getNameVisible(),
         customName: shell.getCustomName(),
         silencer3: valve.getSilencer(),
+        buttonHead,
       };
     },
     restore(data: Record<string, unknown>): void {
@@ -149,7 +131,9 @@ export function createPushButton32(compLayer: HTMLElement, x: number, y: number)
       normallyOpen = Boolean(data.normallyOpen);
       shell.setNameVisible(Boolean(data.showName));
       shell.setCustomName((data.customName as string | null) ?? null);
-      valve.setSilencer((data.silencer3 as 'none' | 'silencer') ?? 'silencer');
+      valve.setSilencer((data.silencer3 as SilencerOption) ?? 'silencer');
+      buttonHead = readButtonHead(data.buttonHead);
+      setHead(buttonHead);
       valve.setSwapped(normallyOpen);
       valve.setActive(active);
     },

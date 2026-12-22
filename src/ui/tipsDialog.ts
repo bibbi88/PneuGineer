@@ -69,8 +69,8 @@ const TIP_SECTIONS: TipSection[] = [
         'explanations in the inspector. Drag the inner edge of the library or the inspector to ' +
         'make it wider or narrower (double-click the edge for the default width).',
       'Right-click a component for Rotate, Copy, and Delete.',
-      'Right-click a port to add a pressure source to it, or a silencer on an exhaust port ' +
-        '(right-click the silencer itself to change it again).',
+      'Right-click a port to add a pressure source to it, or an exhaust or silencer on an ' +
+        'exhaust port (right-click the symbol itself to change it again).',
       'Arrow keys nudge the selected component; hold Shift to move a full grid step further.',
       'Delete or Backspace removes the current selection.',
       'Ctrl+C / Ctrl+V copies and pastes the selection.',
@@ -101,7 +101,10 @@ const TIP_SECTIONS: TipSection[] = [
         'X (external pilot). A 5/2 valve without a spring starts in the position chosen under ' +
         '"Starts in". Choose 5/3 for a spring-centred valve and pick its centre: closed (all ' +
         'blocked), exhausted (4→5, 2→3) or pressurized (1→4, 1→2).',
-      'Exhaust ports come with a silencer fitted by default - the inspector can take it off.',
+      'Exhaust ports come as a plain exhaust (the open triangle) - the inspector can make it a ' +
+        'silencer, or an open port to wire.',
+      'Lines to a valve’s control ports (10, 12, 14, X) are drawn dashed, as in ISO 1219. ' +
+        'Right-click a line to make it solid, or any other line dashed.',
       'The pressure reducing valve caps everything downstream of it at its set pressure: port ' +
         'and wire readouts show the reduced figure, and a cylinder behind one develops ' +
         'proportionally less force. It only reduces - set it at or above supply and the line ' +

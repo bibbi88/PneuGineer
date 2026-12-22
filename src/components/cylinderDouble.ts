@@ -93,11 +93,15 @@ export const CYLINDER_DOUBLE_DEFAULT_GEOMETRY: CylinderDoubleGeometry = {
   pistonWidth: 6,
   pistonTravelInset: 10,
   pistonToRodGap: 6,
-  rodHeight: 6,
+  rodHeight: 8,
   rodTipInset: 10,
   rodTipWidth: 10,
   rodTipHeight: 12,
 };
+
+/** Piston and rod: outlines, as ISO 1219-1 draws them. The rod runs to the end of its tip
+ * (rodTipWidth - where the sensors read it, and the cutaway's rod end). */
+const OUTLINE = { fill: '#fff', stroke: '#111', 'stroke-width': 1.6 };
 
 /** Piston/rod/tip x-layout for a given stroke position (0..1) - kept separate from the static
  * body draw so the live simulation can recompute it every frame without redrawing anything else. */
@@ -108,7 +112,7 @@ export function computeCylinderDoublePistonLayout(
   const px = geo.pistonTravelInset + pos * DRAWN_STROKE_SHARE * (geo.w - geo.pistonTravelInset * 2);
   const rodX = px + geo.pistonToRodGap;
   const tipX = px + (geo.w - geo.rodTipInset);
-  return { px, rodX, rodWidth: Math.max(0, tipX - rodX), tipX };
+  return { px, rodX, rodWidth: Math.max(0, tipX + geo.rodTipWidth - rodX), tipX };
 }
 
 export function drawCylinderDoubleBody(
@@ -117,7 +121,6 @@ export function drawCylinderDoubleBody(
 ): {
   piston: SVGRectElement;
   rod: SVGRectElement;
-  rodTip: SVGRectElement;
   a: { cx: number; cy: number };
   b: { cx: number; cy: number };
 } {
@@ -136,21 +139,14 @@ export function drawCylinderDoubleBody(
     y: 0,
     width: geo.pistonWidth,
     height: geo.h,
-    fill: '#888',
+    ...OUTLINE,
   });
   const rod = createSvgEl('rect', {
     x: layout.rodX,
     y: geo.h / 2 - geo.rodHeight / 2,
     width: layout.rodWidth,
     height: geo.rodHeight,
-    fill: '#888',
-  });
-  const rodTip = createSvgEl('rect', {
-    x: layout.tipX,
-    y: geo.h / 2 - geo.rodTipHeight / 2,
-    width: geo.rodTipWidth,
-    height: geo.rodTipHeight,
-    fill: '#666',
+    ...OUTLINE,
   });
 
   const A = { cx: geo.portInsetA, cy: geo.h + geo.portMargin };
@@ -174,9 +170,9 @@ export function drawCylinderDoubleBody(
     stroke: '#111',
     'stroke-width': 2,
   });
-  g.append(body, piston, rod, rodTip, leadA, leadB);
+  g.append(body, piston, rod, leadA, leadB);
 
-  return { piston, rod, rodTip, a: A, b: B };
+  return { piston, rod, a: A, b: B };
 }
 
 export function createCylinderDouble(compLayer: HTMLElement, x: number, y: number): Component {
@@ -196,7 +192,7 @@ export function createCylinderDouble(compLayer: HTMLElement, x: number, y: numbe
   // default; restore() still applies a saved project's own setting.
   shell.setNameVisible(true);
   const g = createSvgEl('g', { transform: `translate(${geo.gx},${geo.gy})` });
-  const { piston, rod, rodTip, a: A, b: B } = drawCylinderDoubleBody(g, geo);
+  const { piston, rod, a: A, b: B } = drawCylinderDoubleBody(g, geo);
   // The cutaway view (app/componentView.ts): the cylinder in section, in the symbol's own box.
   // (The lead lines to ports A and B go too: the cutaway's tubes run in instead.)
   const symbolArt = [...g.children];
@@ -394,7 +390,6 @@ export function createCylinderDouble(compLayer: HTMLElement, x: number, y: numbe
     setAttrIfChanged(piston, 'x', String(layout.px));
     setAttrIfChanged(rod, 'x', String(layout.rodX));
     setAttrIfChanged(rod, 'width', String(layout.rodWidth));
-    setAttrIfChanged(rodTip, 'x', String(layout.tipX));
     cutaway.place(layout.px, layout.tipX);
     if (pos !== readerPos) readerDir = Math.sign(pos - readerPos);
     readerPos = pos;

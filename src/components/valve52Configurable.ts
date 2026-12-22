@@ -6,6 +6,8 @@ import type { Valve52EndKind } from './cutaway/valve52Cutaway';
 import { buildComponentShell, createSvgEl } from './shared/svgHelpers';
 import { appState } from '../app/AppState';
 import { Modes } from '../app/modes';
+import { readFlowArrows, type FlowArrows } from './shared/cells52';
+import { readButtonHead, type ButtonHead } from './shared/buttonSymbol';
 import { setSilencerState, type SilencerOption } from './shared/silencer';
 import { drawValve52Body, VALVE_52_DEFAULT_GEOMETRY } from './valve52';
 import { isSensorTriggeredAtRest } from './shared/sensorPositions';
@@ -16,6 +18,7 @@ import {
   drawActuator,
   isActuator,
   isEndActuated,
+  PILOT_STAGE_MID,
   readPilotSupply,
   type Actuator,
   type PilotSupply,
@@ -38,7 +41,7 @@ export const RIGHT_ACTUATORS: Actuator[] = ['air', 'solenoid', 'button', 'roller
  *
  * Pilot-operated (see shared/valveActuators.ts): an actuated end then only shifts the valve
  * while the pilot stage has air - from port 1 (internal) or port X (external) - and the symbol
- * shows the pilot stage as a filled triangle between actuator and body.
+ * shows the pilot stage as an open triangle between actuator and body.
  */
 export function createValve52Configurable(compLayer: HTMLElement, x: number, y: number): Component {
   const geo = VALVE_52_DEFAULT_GEOMETRY;
@@ -75,6 +78,7 @@ export function createValve52Configurable(compLayer: HTMLElement, x: number, y: 
   // External pilot supply: port X under the left end (the left cell, at rest).
   const supply = createPilotSupplyPort(
     svg,
+    gInner,
     geo.gx0 - geo.w0 + 20,
     geo.gy0 + geo.h0,
     geo.gy0 + geo.h0 + geo.fixedPortLead,
@@ -97,6 +101,8 @@ export function createValve52Configurable(compLayer: HTMLElement, x: number, y: 
   let latched = false;
   let silencer3: SilencerOption = 'silencer';
   let silencer5: SilencerOption = 'silencer';
+  let flowArrows: FlowArrows = 'single';
+  let buttonHead: ButtonHead = 'round';
 
   const monostable = (): boolean => right === 'spring';
   const restState = (): 0 | 1 => (monostable() ? 1 : startPos);
@@ -107,8 +113,8 @@ export function createValve52Configurable(compLayer: HTMLElement, x: number, y: 
     group.style.display = kind === 'air' ? '' : 'none';
     const direct = pilot === 'none';
     Array.from(group.children).forEach((child, i) => {
-      // [triangle, wall line, pilot line, port, number]
-      if (i < 3) (child as SVGElement).style.display = direct ? '' : 'none';
+      // [triangle, pilot line, port, number]
+      if (i < 2) (child as SVGElement).style.display = direct ? '' : 'none';
     });
   }
 
@@ -119,7 +125,7 @@ export function createValve52Configurable(compLayer: HTMLElement, x: number, y: 
       edgeX,
       cy: CY,
       portX: edgeX + dir * PILOT_PORT_OUT,
-      bodyBottom: geo.h0,
+      buttonHead,
     });
     const draws = (kind: Actuator): boolean => kind !== 'air' || pilot !== 'none';
     leftGroup.replaceChildren();
@@ -145,6 +151,11 @@ export function createValve52Configurable(compLayer: HTMLElement, x: number, y: 
       'transform',
       `translate(${geo.gx0 + (shown === 0 ? 0 : -midX)},${geo.gy0})`,
     );
+    const at = geo.gx0 + (shown === 0 ? 0 : -midX);
+    supply.runTo([
+      ...(canBePilotOperated(left) ? [{ x: at - PILOT_STAGE_MID, y: geo.gy0 + CY }] : []),
+      ...(canBePilotOperated(right) ? [{ x: at + BODY_W + PILOT_STAGE_MID, y: geo.gy0 + CY }] : []),
+    ]);
   }
 
   // While stopped, a monostable valve held over by its cylinder (a roller on a0, with the
@@ -227,6 +238,8 @@ export function createValve52Configurable(compLayer: HTMLElement, x: number, y: 
         customName: shell.getCustomName(),
         silencer3,
         silencer5,
+        flowArrows,
+        buttonHead,
       };
     },
     restore(data: Record<string, unknown>): void {
@@ -249,6 +262,9 @@ export function createValve52Configurable(compLayer: HTMLElement, x: number, y: 
             : restState();
       shell.setNameVisible(Boolean(data.showName));
       shell.setCustomName((data.customName as string | null) ?? null);
+      buttonHead = readButtonHead(data.buttonHead);
+      flowArrows = readFlowArrows(data.flowArrows);
+      body.setFlowArrows(flowArrows);
       silencer3 = (data.silencer3 as SilencerOption) ?? 'silencer';
       silencer5 = (data.silencer5 as SilencerOption) ?? 'silencer';
       setSilencerState(fixedPorts['3'], silencer3El, silencer3);
@@ -337,6 +353,7 @@ export function configFromLegacy(
     customName: snap.customName,
     silencer3: snap.silencer3,
     silencer5: snap.silencer5,
+    flowArrows: snap.flowArrows,
   };
   switch (type) {
     case 'valve52':

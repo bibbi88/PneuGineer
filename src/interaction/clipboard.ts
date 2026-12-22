@@ -34,6 +34,7 @@ interface ClipboardConn {
   stubStartLen: number | null;
   stubEndLen: number | null;
   dashed: boolean;
+  solid: boolean;
 }
 
 let clipboard: { comps: ClipboardComp[]; conns: ClipboardConn[] } | null = null;
@@ -110,6 +111,7 @@ export function copySelection(): void {
         stubStartLen: c.stubStartLen,
         stubEndLen: c.stubEndLen,
         dashed: Boolean(c.dashed),
+        solid: Boolean(c.solid),
       })),
   };
   pasteGeneration = 0;
@@ -155,6 +157,7 @@ function pasteWithOffset(offsetFor: (comps: ClipboardComp[]) => { dx: number; dy
       newConn.stubStartLen = conn.stubStartLen;
       newConn.stubEndLen = conn.stubEndLen;
       newConn.dashed = conn.dashed;
+      newConn.solid = conn.solid;
     }
   });
 

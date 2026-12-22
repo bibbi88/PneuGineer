@@ -303,27 +303,10 @@ export function createLabeledPort(
   return port;
 }
 
-/** Arrowhead marker (matches the old app's ISO flow-direction arrows). Call once per SVG. */
-export function addArrowMarker(svg: SVGSVGElement, id: string): void {
-  const defs = createSvgEl('defs');
-  const marker = createSvgEl('marker', {
-    id,
-    markerWidth: 10,
-    markerHeight: 10,
-    refX: 9,
-    refY: 5,
-    orient: 'auto',
-  });
-  const path = createSvgEl('path', { d: 'M 0 0 L 10 5 L 0 10 z', fill: '#111' });
-  marker.appendChild(path);
-  defs.appendChild(marker);
-  svg.appendChild(defs);
-}
-
-/** Arrowhead marker for lines with BOTH marker-start and marker-end (double-headed arrows).
- * Needs 'auto-start-reverse' so the start marker flips to point outward instead of also
- * pointing along the line's forward direction, which otherwise renders backwards/overlapping
- * arrowheads at the start of the line. */
+/** The flow arrowhead every valve's cells share - for marker-end, or both ends of a
+ * double-headed arrow. Call once per SVG. Needs 'auto-start-reverse' so the start marker flips to
+ * point outward instead of also pointing along the line's forward direction, which otherwise
+ * renders backwards/overlapping arrowheads at the start of the line. */
 export function addDoubleArrowMarker(svg: SVGSVGElement, id: string): void {
   const defs = createSvgEl('defs');
   const marker = createSvgEl('marker', {

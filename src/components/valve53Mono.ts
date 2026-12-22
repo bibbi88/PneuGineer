@@ -10,6 +10,7 @@ import {
   addDoubleArrowMarker,
 } from './shared/svgHelpers';
 import { createSilencerSymbol, setSilencerState, type SilencerOption } from './shared/silencer';
+import { airPilot } from './shared/pilotSymbol';
 import { addSpringZigzag } from './shared/spring';
 
 export const VALVE_53_MONO_TYPE = 'valve53Mono';
@@ -39,8 +40,8 @@ export interface Valve53MonoGeometry {
   deadEndLen: number;
   deadEndCapHalf: number;
   /** Actuator (per side): how far above/below the body centerline the spring and the pilot sit
-   * on the end face, the spring's own span, the triangle's height/width ratios, and the lead
-   * from the triangle's back to the port itself. The spring and the pilot both act on the same
+   * on the end face, the spring's own span, and how far out from the
+   * end face the pilot port sits. The spring and the pilot both act on the same
    * end of the spool, so per ISO 1219-1 they are stacked on that one end face (spring above,
    * pilot below) and each butts straight against the body - they are not chained in series
    * along the spool axis, which would read as one pushing through the other. */
@@ -49,9 +50,7 @@ export interface Valve53MonoGeometry {
   springSegLen: number;
   springZigW: number;
   springZigH: number;
-  triHRatio: number;
-  triWRatio: number;
-  portLead: number;
+  pilotPortOut: number;
 }
 
 export const VALVE_53_MONO_DEFAULT_GEOMETRY: Valve53MonoGeometry = {
@@ -78,14 +77,9 @@ export const VALVE_53_MONO_DEFAULT_GEOMETRY: Valve53MonoGeometry = {
   springSegLen: 4,
   springZigW: 5,
   springZigH: 5,
-  triHRatio: 0.25,
-  triWRatio: 1.2,
-  // Leaves a visible link line between the triangle's back face and the pilot port, the way the
-  // 5/2 family draws its own pilot (valve52Mono.ts) rather than parking the port straight on the
-  // triangle. 22 puts the port 40 out from the body edge - the triangle is 18 wide (triH 15 x
-  // triWRatio 1.2) - which is both the 5/2's own pilot port distance and a multiple of
-  // GRID_SIZE (10), so the port still lands on the grid; see src/core/grid.ts.
-  portLead: 22,
+  // 40, as on the 5/2 family - and a multiple of GRID_SIZE (10), so the port lands on the grid;
+  // see src/core/grid.ts.
+  pilotPortOut: 40,
 };
 
 function line(x1: number, y1: number, x2: number, y2: number, stroke: number): SVGLineElement {
@@ -154,28 +148,11 @@ function drawPilotActuator(
   const dir = side === 'left' ? -1 : 1;
   const springY = cy - geo.actuatorSplitY;
   const pilotY = cy + geo.actuatorSplitY;
-  const triH = geo.h0 * geo.triHRatio;
-  const triW = triH * geo.triWRatio;
-  const triTipX = bodyEdgeX;
-  const triBaseX = triTipX + dir * triW;
-  const portX = triBaseX + dir * geo.portLead;
+  const portX = bodyEdgeX + dir * geo.pilotPortOut;
 
   addSpringZigzag(group, bodyEdgeX, bodyEdgeX + dir * geo.springSpan, springY, geo.stroke, geo);
 
-  const points = [
-    [triTipX, pilotY],
-    [triBaseX, pilotY - triH / 2],
-    [triBaseX, pilotY + triH / 2],
-  ];
-  group.appendChild(
-    createSvgEl('polygon', {
-      points: points.map((p) => p.join(',')).join(' '),
-      fill: 'none',
-      stroke: '#111',
-      'stroke-width': geo.stroke,
-    }),
-  );
-  group.appendChild(line(triBaseX, pilotY, portX, pilotY, geo.stroke));
+  group.append(...airPilot(side, bodyEdgeX, pilotY, portX));
 
   const port = createPort(group, key, portX, pilotY, 'H', {
     isPilot: true,

@@ -192,10 +192,14 @@ export function drawQuickExhaustValveBody(
     path(
       `M ${muffler.x + 8} ${muffler.y + muffler.h} L ${muffler.x + 8} ${cy} ` +
         `M ${muffler.x + 16} ${muffler.y} L ${muffler.x + 16} ${cy} ` +
-        `M ${muffler.x + 24} ${muffler.y + muffler.h} L ${muffler.x + 24} ${cy} ` +
-        `M ${muffler.x + muffler.w} ${cy - 4} L ${muffler.x + muffler.w + 5} ${cy} L ${muffler.x + muffler.w} ${cy + 4}`,
+        `M ${muffler.x + 24} ${muffler.y + muffler.h} L ${muffler.x + 24} ${cy}`,
     ),
-    line(muffler.x + muffler.w + 5, cy, geo.port3LeadX, cy),
+    createSvgEl('path', {
+      d: `M ${muffler.x + muffler.w} ${cy - 5} L ${muffler.x + muffler.w + 9} ${cy} L ${muffler.x + muffler.w} ${cy + 5} Z`,
+      fill: '#fff',
+      stroke: '#111',
+      'stroke-width': 1.5,
+    }),
   );
 
   const label1 = createPortLabel(g, geo.port1LeadX, cy, '1', { anchor: 'middle', dy: 18 });
@@ -253,7 +257,12 @@ export function createQuickExhaustValve(compLayer: HTMLElement, x: number, y: nu
     '3': createPort(g, '3', p['3'].cx, p['3'].cy, 'H'),
   };
 
-  let showPortNumbers = false;
+  // Port 3 is the silencer's own opening: nothing is connected there, so it shows no dot and
+  // takes no wire. It stays a port for the simulation - and for an older project's wire on it.
+  ports['3'].el.classList.add('portSilenced');
+  ports['3'].el.style.pointerEvents = 'none';
+
+  let showPortNumbers = true;
 
   function applyPortNumbersVisible(): void {
     p.label1.style.display = showPortNumbers ? '' : 'none';
@@ -304,7 +313,7 @@ export function createQuickExhaustValve(compLayer: HTMLElement, x: number, y: nu
     restore(data: Record<string, unknown>): void {
       shell.setNameVisible(Boolean(data.showName));
       shell.setCustomName((data.customName as string | null) ?? null);
-      showPortNumbers = Boolean(data.showPortNumbers);
+      showPortNumbers = data.showPortNumbers !== false;
       applyPortNumbersVisible();
       p.ball.classList.remove('right');
       p.toPort2.classList.remove('qevFlowPath--pressurized');

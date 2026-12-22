@@ -8,6 +8,8 @@ import {
   SLIDING_VALVE_OFFSET_X,
   SLIDING_VALVE_OFFSET_Y,
 } from './shared/slidingValve32';
+import { airPilot } from './shared/pilotSymbol';
+import type { SilencerOption } from './shared/silencer';
 import { addSpringZigzag, SPRING_DEFAULT_GEOMETRY } from './shared/spring';
 
 export const AIR_VALVE_32_TYPE = 'airValve32';
@@ -21,11 +23,6 @@ const SVG_H = SLIDING_VALVE_OFFSET_Y + SLIDING_VALVE_H + 34;
 export interface AirValve32Geometry {
   /** x of the pilot port 14, relative to the mover's own origin. */
   pilotPortX: number;
-  /** x of the pilot wall triangle's flat base. */
-  pilotBaseX: number;
-  /** x of the pilot wall triangle's tip, and the inner link's inner end. */
-  pilotTipX: number;
-  pilotHalfHeight: number;
   /** Return spring - see SPRING_DEFAULT_GEOMETRY in shared/spring.ts, which every
    * valve's spring is drawn from so the symbol set shares one design. */
   springSpan: number;
@@ -38,9 +35,6 @@ export const AIR_VALVE_32_DEFAULT_GEOMETRY: AirValve32Geometry = {
   // -42 rather than the "natural" -40: lands port 14 exactly on the 10px grid given the
   // SVG_W fix above.
   pilotPortX: -42,
-  pilotBaseX: -26,
-  pilotTipX: -6,
-  pilotHalfHeight: 8,
   springSpan: SPRING_DEFAULT_GEOMETRY.springSpan,
   springSegLen: SPRING_DEFAULT_GEOMETRY.springSegLen,
   springZigW: SPRING_DEFAULT_GEOMETRY.springZigW,
@@ -54,35 +48,23 @@ export function drawAirValve32Actuator(
   mover: SVGGElement,
   svg: SVGSVGElement,
   geo: AirValve32Geometry,
-): { port14: ReturnType<typeof createPort> } {
+): { port14: ReturnType<typeof createPort>; label: SVGTextElement } {
   const cy = SLIDING_VALVE_H / 2;
   const spring = createSvgEl('g', { transform: `translate(${SLIDING_VALVE_W}, ${cy})` });
   addSpringZigzag(spring, 0, geo.springSpan, 0, 2, geo);
 
-  const pilotTriangle = createSvgEl('path', {
-    d: `M ${geo.pilotBaseX} ${cy + geo.pilotHalfHeight} L ${geo.pilotTipX} ${cy} L ${geo.pilotBaseX} ${cy - geo.pilotHalfHeight} Z`,
-    fill: 'none',
-    stroke: '#111',
-    'stroke-width': 2,
-  });
-  const pilotLink = createSvgEl('path', {
-    d: `M ${geo.pilotBaseX} ${cy} L ${geo.pilotPortX} ${cy}`,
-    fill: 'none',
-    stroke: '#111',
-    'stroke-width': 2,
-  });
-  const pilotLink2 = createSvgEl('path', {
-    d: `M 0 ${cy} L ${geo.pilotTipX} ${cy}`,
-    fill: 'none',
-    stroke: '#111',
-    'stroke-width': 2,
-  });
   const port14 = createPort(svg, '14', geo.pilotPortX, cy, 'H', {
     isPilot: true,
     pilotDir: -1,
   });
-  mover.append(pilotTriangle, pilotLink, pilotLink2, port14.el, spring);
-  return { port14 };
+  const label = createSvgEl('text', {
+    x: geo.pilotPortX,
+    y: cy - 10,
+    'text-anchor': 'middle',
+    'font-size': 11,
+  });
+  mover.append(...airPilot('left', 0, cy, geo.pilotPortX), port14.el, label, spring);
+  return { port14, label };
 }
 
 export function createAirValve32(compLayer: HTMLElement, x: number, y: number): Component {
@@ -104,7 +86,7 @@ export function createAirValve32(compLayer: HTMLElement, x: number, y: number): 
   );
   const valve = buildSlidingValve32Body(shell.svg, `arrow-air-${uid()}`);
   shell.followFrame(valve.mover, valve.rest.x, valve.rest.y);
-  const { port14 } = drawAirValve32Actuator(valve.mover, shell.svg, geo);
+  const { port14, label } = drawAirValve32Actuator(valve.mover, shell.svg, geo);
 
   const ports = { ...valve.ports, '14': port14 };
 
@@ -114,6 +96,13 @@ export function createAirValve32(compLayer: HTMLElement, x: number, y: number): 
   // change: actuating still slides the mover the same way, so the actuator animates identically
   // either way round.
   let normallyOpen = false;
+
+  // The pilot is numbered by what its signal does: 12 connects 1 to 2, 10 shuts 1 off. (The
+  // port's own key stays '14', which saved projects' wires refer to.)
+  function numberPilot(): void {
+    label.textContent = normallyOpen ? '10' : '12';
+  }
+  numberPilot();
 
   /** True while 1 is connected through to 2, whichever combination of actuated and
    * normally-open produced it - both the symbol and the rule follow this one value. */
@@ -156,8 +145,9 @@ export function createAirValve32(compLayer: HTMLElement, x: number, y: number): 
       normallyOpen = Boolean(data.normallyOpen);
       shell.setNameVisible(Boolean(data.showName));
       shell.setCustomName((data.customName as string | null) ?? null);
-      valve.setSilencer((data.silencer3 as 'none' | 'silencer') ?? 'silencer');
+      valve.setSilencer((data.silencer3 as SilencerOption) ?? 'silencer');
       valve.setSwapped(normallyOpen);
+      numberPilot();
       valve.setActive(active);
     },
     reset(): void {

@@ -43,8 +43,8 @@ function formatTotal(litres: number): string {
  * barely restricts the line (its own flow rating is high). In logic mode there's no flow to
  * measure, so it shows nothing and simply passes the line through.
  *
- * Drawn as the measuring-instrument circle in line with the pipe, with the flow direction it
- * counts as positive marked inside.
+ * Drawn as the measuring-instrument circle in line with the pipe, with a restriction's two arcs
+ * inside.
  */
 export function createFlowMeter(compLayer: HTMLElement, x: number, y: number): Component {
   const svgW = LOCAL_W + OX * 2;
@@ -73,11 +73,13 @@ export function createFlowMeter(compLayer: HTMLElement, x: number, y: number): C
       stroke: '#111',
       'stroke-width': 2,
     }),
-    // The flow direction read as positive: IN -> OUT.
-    line(cy + 9, cy - 3),
+    // The restriction it measures across: a flow meter's symbol (an arrow would make it a mere
+    // flow indicator).
     createSvgEl('path', {
-      d: `M ${PORT_X} ${cy - 10} L ${PORT_X - 5} ${cy - 2} L ${PORT_X + 5} ${cy - 2} Z`,
-      fill: '#111',
+      d: `M ${PORT_X - 6} ${cy - 9} q 7 9 0 18 M ${PORT_X + 6} ${cy - 9} q -7 9 0 18`,
+      fill: 'none',
+      stroke: '#111',
+      'stroke-width': 2,
     }),
   );
   shell.svg.appendChild(g);

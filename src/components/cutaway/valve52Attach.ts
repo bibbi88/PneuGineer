@@ -34,7 +34,10 @@ export function attachValve52Cutaway(
   // The symbol's sliding artwork, and its lead lines into the ports (the cutaway's tubes
   // replace them).
   const art = (): Element[] =>
-    [...gInner.querySelectorAll('*'), ...svg.querySelectorAll(':scope > line')].filter(
+    [
+      ...gInner.querySelectorAll('*'),
+      ...svg.querySelectorAll(':scope > line, .pilotSupplyLine'),
+    ].filter(
       (el) =>
         el.tagName !== 'g' &&
         el.tagName !== 'text' &&

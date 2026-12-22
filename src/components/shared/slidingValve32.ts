@@ -1,4 +1,4 @@
-import { createSvgEl, addArrowMarker, createLabeledPort } from './svgHelpers';
+import { createSvgEl, addDoubleArrowMarker, createLabeledPort } from './svgHelpers';
 import { createSilencerSymbol, setSilencerState, type SilencerOption } from './silencer';
 import type { Component, PortDef, SimStepContext } from '../../core/types';
 import { drawValve32Cutaway, type Valve32Actuator } from '../cutaway/valve32Cutaway';
@@ -44,9 +44,10 @@ export const SLIDING_VALVE_32_DEFAULT_GEOMETRY: SlidingValve32Geometry = {
   insetRightRatio: 0.25,
   portEdgeGap: 12,
   arrowEdgeGap: 10,
-  tBlockBarHalfWidth: 10,
-  tBlockBottomGap: 18,
-  tBlockStemGap: 8,
+  // The blocked port's bar and height as on the 5/2 and 5/3 valves (shared/cells52.ts).
+  tBlockBarHalfWidth: 8,
+  tBlockBottomGap: 10,
+  tBlockStemGap: 10,
   silencerDir: 1,
 };
 
@@ -138,7 +139,7 @@ export function buildSlidingValve32Body(
   const W = geo.bodyW;
   const H = geo.bodyH;
   const midX = W / 2;
-  addArrowMarker(svg, arrowId);
+  addDoubleArrowMarker(svg, arrowId);
 
   const insetRight = Math.round((W - midX) * geo.insetRightRatio);
   const P2 = { cx: midX + insetRight, cy: -geo.arrowEdgeGap };
@@ -166,7 +167,7 @@ export function buildSlidingValve32Body(
     height: H,
     fill: '#fff',
     stroke: '#111',
-    'stroke-width': 1.6,
+    'stroke-width': 2,
   });
   const boxRight = createSvgEl('rect', {
     x: midX,
@@ -175,7 +176,7 @@ export function buildSlidingValve32Body(
     height: H,
     fill: '#fff',
     stroke: '#111',
-    'stroke-width': 1.6,
+    'stroke-width': 2,
   });
 
   // Both cells are drawn against a cell origin of x = 0 and then translated into whichever half

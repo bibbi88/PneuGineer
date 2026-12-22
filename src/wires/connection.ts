@@ -28,6 +28,7 @@ import { snap } from '../core/grid';
 import { WIRE_STUB } from '../sim/constants';
 import { selectConnection } from '../interaction/selection';
 import { showContextMenu } from '../interaction/contextMenu';
+import { controlLines } from './controlLines';
 import { placeTapsOn } from './taps';
 
 let connLayerEl: SVGSVGElement | null = null;
@@ -156,8 +157,8 @@ export function createConnection(from: ConnectionEndpoint, to: ConnectionEndpoin
       },
       { label: 'Clear bends (reset to auto-route)', onClick: () => resetToAutoRoute(conn.id) },
       {
-        label: conn.dashed ? 'Solid line' : 'Dashed line',
-        onClick: () => setWireDashed(conn.id, !conn.dashed),
+        label: isDrawnDashed(conn) ? 'Solid line' : 'Dashed line',
+        onClick: () => setWireDashed(conn.id, !isDrawnDashed(conn)),
       },
       { label: 'Delete wire', onClick: () => removeConnection(conn.id) },
     ]);
@@ -165,6 +166,7 @@ export function createConnection(from: ConnectionEndpoint, to: ConnectionEndpoin
 
   appState.addConnection(conn);
   redrawConnection(conn);
+  drawDashes();
   updatePortConnectionVisual(from.id, from.port);
   updatePortConnectionVisual(to.id, to.port);
   return conn;
@@ -177,6 +179,7 @@ export function removeConnection(connId: number): void {
   conn.hitEl.remove();
   conn.labelEl.remove();
   appState.removeConnection(connId);
+  drawDashes();
   updatePortConnectionVisual(conn.from.id, conn.from.port);
   updatePortConnectionVisual(conn.to.id, conn.to.port);
   // The jumps other wires made over it go with it.
@@ -207,11 +210,24 @@ export function removeComponentAndConnections(compId: ComponentId): void {
   appState.removeComponent(compId);
 }
 
+const isDrawnDashed = (conn: Connection): boolean => conn.pathEl.classList.contains('dashed');
+
+/** Dashes the wires set to be dashed, and the control lines not set to be solid - after anything
+ * that changes which wires there are. */
+function drawDashes(): void {
+  const control = controlLines();
+  for (const c of appState.connections) {
+    c.pathEl.classList.toggle('dashed', !!c.dashed || (control.has(c) && !c.solid));
+  }
+}
+
 export function setWireDashed(connId: number, dashed: boolean): void {
   const conn = appState.connections.find((c) => c.id === connId);
   if (!conn) return;
-  conn.dashed = dashed;
-  conn.pathEl.classList.toggle('dashed', dashed);
+  const control = controlLines().has(conn);
+  conn.dashed = dashed && !control;
+  conn.solid = !dashed && control;
+  drawDashes();
   appState.markDirty();
 }
 
@@ -301,7 +317,6 @@ function drawRoute(conn: Connection): void {
   const points = computeConnectionGeometry(viewportRef, workspaceRef, conn);
   drawnRoutes.set(conn.id, points);
   setIfChanged(conn.hitEl, 'd', pathFromPoints(points));
-  conn.pathEl.classList.toggle('dashed', !!conn.dashed);
 
   const mid = polylineMidpoint(points);
   setIfChanged(conn.labelEl, 'x', String(mid.x));
@@ -420,6 +435,7 @@ export function redrawMovedConnections(): number {
 export function redrawAllConnections(): void {
   if (!viewportRef || !workspaceRef) return;
   for (const c of appState.connections) drawRoute(c);
+  drawDashes();
   followTaps(appState.connections);
   applyLineJumps();
   geometryChangeListener?.();

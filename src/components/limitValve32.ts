@@ -16,6 +16,7 @@ import {
   sensorRangeOf,
 } from './shared/sensorPositions';
 import { Modes } from '../app/modes';
+import type { SilencerOption } from './shared/silencer';
 import { addSpringZigzag, SPRING_DEFAULT_GEOMETRY } from './shared/spring';
 
 export const LIMIT_VALVE_32_TYPE = 'limitValve32';
@@ -321,7 +322,7 @@ export function createLimitValve32(compLayer: HTMLElement, x: number, y: number)
       setRollerKind(isRollerKind(data.roller) ? data.roller : 'roller');
       shell.setNameVisible(Boolean(data.showName));
       shell.setCustomName((data.customName as string | null) ?? null);
-      valve.setSilencer((data.silencer3 as 'none' | 'silencer') ?? 'silencer');
+      valve.setSilencer((data.silencer3 as SilencerOption) ?? 'silencer');
       updateLabel();
       valve.setSwapped(normallyOpen);
       draw(active);

@@ -11,6 +11,8 @@ import {
   SLIDING_VALVE_W,
   type SlidingValve32Geometry,
 } from './shared/slidingValve32';
+import type { SilencerOption } from './shared/silencer';
+import { PILOT_LINE, pilotLine, pilotTriangle } from './shared/pilotSymbol';
 import { addSpringZigzag, SPRING_DEFAULT_GEOMETRY } from './shared/spring';
 import { SOURCE_PRESSURE } from '../sim/constants';
 
@@ -34,6 +36,9 @@ export interface PressureSequenceValveGeometry {
   stageHalfW: number;
   stageTop: number;
   stageBottom: number;
+  /** How far below its connections the stage's flow arrow sits at rest: shut. The signal pushes
+   * it up in line with them. */
+  restDrop: number;
   /** Length of the setting spring above the pilot stage. */
   springLen: number;
   /** x of the internal supply line's run down the left, relative to the valve's left wall. */
@@ -43,7 +48,7 @@ export interface PressureSequenceValveGeometry {
   /** Pilot triangle on the valve's left wall. */
   pilotBaseX: number;
   pilotHalfHeight: number;
-  /** Dashed frame round the whole unit, relative to the valve body. */
+  /** Dash-dot frame round the whole unit, relative to the valve body. */
   frameLeft: number;
   frameRight: number;
   frameTop: number;
@@ -56,19 +61,20 @@ export const PRESSURE_SEQUENCE_VALVE_DEFAULT_GEOMETRY: PressureSequenceValveGeom
   // -62 puts port 12 on the 10px grid (130 left of the canvas center) - see src/core/grid.ts.
   stageX: -62,
   stageHalfW: 20,
-  stageTop: 18,
-  stageBottom: 42,
-  springLen: 24,
+  stageTop: 14,
+  stageBottom: 46,
+  restDrop: 9,
+  springLen: 16,
   supplyX: -94,
   supplyY: SLIDING_VALVE_H + 4,
   pilotBaseX: -14,
   pilotHalfHeight: 6,
   frameLeft: -104,
   frameRight: 186,
-  // Round the whole unit - port numbers and the exhaust included - so nothing it draws is cut
-  // through by the dashes.
-  frameTop: -22,
-  frameBottom: SLIDING_VALVE_H + 30,
+  // Clear of the body at the top; at the bottom on the ports, so 12, 1 and 3 all sit on the
+  // unit's boundary with the internal supply line inside it.
+  frameTop: -4,
+  frameBottom: SLIDING_VALVE_H + 10,
   portY: SLIDING_VALVE_H + 10,
 };
 
@@ -85,7 +91,8 @@ function seg(
 /**
  * Draws the pilot stage, its internal supply and the frame. Port 12's signal acts on a small
  * adjustable pressure valve (the box, with its setting spring and adjustment arrow above it);
- * once that pressure reaches the setting, the stage passes air - taken internally from port 1,
+ * at rest its flow arrow sits below the connections, so it's shut, and the signal pushes it up.
+ * Once that pressure reaches the setting, the stage passes air - taken internally from port 1,
  * the dashed line - on to the 3/2 valve's air pilot. It all slides with the valve when it
  * switches, like any valve's actuator, except where the supply taps off port 1, which stays put
  * - so the returned bottom run of that line is restretched to it (see show()). Coordinates are
@@ -95,11 +102,11 @@ function drawPilotStage(
   g: SVGElement,
   geo: PressureSequenceValveGeometry,
   port1X: number,
-): { supplyRun: SVGElement; tap: SVGElement } {
+): { supplyRun: SVGElement; tap: SVGElement; flowArrow: SVGElement } {
   const cy = SLIDING_VALVE_H / 2;
   const left = geo.stageX - geo.stageHalfW;
   const right = geo.stageX + geo.stageHalfW;
-  const dashed = { 'stroke-width': 1.5, 'stroke-dasharray': '5 3' };
+  const dashed = PILOT_LINE;
 
   // Frame first, so everything else draws over it.
   g.appendChild(
@@ -111,7 +118,7 @@ function drawPilotStage(
       fill: 'none',
       stroke: '#111',
       'stroke-width': 1.2,
-      'stroke-dasharray': '6 4',
+      'stroke-dasharray': '10 3 2 3',
     }),
   );
 
@@ -138,13 +145,15 @@ function drawPilotStage(
       'stroke-width': 2,
     }),
   );
-  g.append(
-    seg(left + 6, cy, right - 9, cy, { 'stroke-width': 1.5 }),
+  const flowArrow = createSvgEl('g', { transform: `translate(0,${geo.restDrop})` });
+  flowArrow.append(
+    seg(left + 1, cy, right - 9, cy, { 'stroke-width': 1.5 }),
     createSvgEl('path', {
-      d: `M ${right - 4} ${cy} L ${right - 11} ${cy - 4} L ${right - 11} ${cy + 4} Z`,
+      d: `M ${right - 1} ${cy} L ${right - 9} ${cy - 4} L ${right - 9} ${cy + 4} Z`,
       fill: '#111',
     }),
   );
+  g.appendChild(flowArrow);
 
   // Setting spring on top - a vertical zigzag - with the diagonal arrow that makes it adjustable.
   const zig = geo.springLen / 6;
@@ -168,30 +177,15 @@ function drawPilotStage(
     }),
   );
 
-  // Control signal from port 12 acting on the stage from below (open arrowhead: it's a
-  // pressure signal, not a flow path).
-  const arrowTip = geo.stageBottom + 4;
-  g.append(
-    seg(geo.stageX, geo.portY, geo.stageX, arrowTip),
-    createSvgEl('path', {
-      d: `M ${geo.stageX - 5} ${arrowTip + 9} L ${geo.stageX} ${arrowTip} L ${geo.stageX + 5} ${arrowTip + 9}`,
-      fill: 'none',
-      stroke: '#111',
-      'stroke-width': 1.5,
-    }),
-  );
+  // Control signal from port 12, pushing the stage up against its spring.
+  g.append(pilotLine(geo.stageX, geo.portY, geo.stageX, geo.stageBottom));
 
-  // Stage outlet to the 3/2 valve's air pilot (open triangle on the valve wall).
+  // Stage outlet to the 3/2 valve's air pilot on the valve wall.
   g.append(
-    seg(right, cy, geo.pilotBaseX, cy),
-    createSvgEl('path', {
-      d: `M ${geo.pilotBaseX} ${cy - geo.pilotHalfHeight} L -1 ${cy} L ${geo.pilotBaseX} ${cy + geo.pilotHalfHeight} Z`,
-      fill: '#fff',
-      stroke: '#111',
-      'stroke-width': 1.5,
-    }),
+    pilotLine(right, cy, geo.pilotBaseX, cy),
+    pilotTriangle(0, cy, 1, 0, -geo.pilotBaseX, geo.pilotHalfHeight * 2),
   );
-  return { supplyRun, tap };
+  return { supplyRun, tap, flowArrow };
 }
 
 /**
@@ -234,7 +228,7 @@ export function createPressureSequenceValve(
   // so the whole unit slides when it switches, like every other valve.
   const mover = valve.mover;
   const stage = createSvgEl('g');
-  const { supplyRun, tap } = drawPilotStage(stage, geo, port1X);
+  const { supplyRun, tap, flowArrow } = drawPilotStage(stage, geo, port1X);
   // Behind the valve body (its frame and supply line run under the body's own port leads).
   mover.insertBefore(stage, mover.firstChild);
 
@@ -249,10 +243,18 @@ export function createPressureSequenceValve(
   // The set pressure, written beside the setting spring it belongs to.
   const setLabel = createSvgEl('text', {
     x: geo.stageX + 14,
-    y: geo.stageTop - geo.springLen + 8,
+    y: geo.stageTop - 4,
     'font-size': 11,
   });
   mover.appendChild(setLabel);
+
+  // The frame runs past the port numbers: a white edge round each breaks it there.
+  for (const number of shell.svg.querySelectorAll('text')) {
+    if (number === setLabel) continue;
+    number.setAttribute('stroke', '#fff');
+    number.setAttribute('stroke-width', '4');
+    number.setAttribute('paint-order', 'stroke');
+  }
 
   const ports = { ...valve.ports, '12': port12 };
 
@@ -272,6 +274,7 @@ export function createPressureSequenceValve(
     const tapX = port1X - (active ? SLIDING_VALVE_W / 2 : 0);
     supplyRun.setAttribute('x1', String(tapX));
     tap.setAttribute('cx', String(tapX));
+    flowArrow.setAttribute('transform', `translate(0,${active ? 0 : geo.restDrop})`);
   }
 
   const comp: Component = {
@@ -312,7 +315,7 @@ export function createPressureSequenceValve(
         : DEFAULT_SET_PRESSURE;
       shell.setNameVisible(Boolean(data.showName));
       shell.setCustomName((data.customName as string | null) ?? null);
-      valve.setSilencer((data.silencer3 as 'none' | 'silencer') ?? 'silencer');
+      valve.setSilencer((data.silencer3 as SilencerOption) ?? 'silencer');
       updateLabel();
     },
     reset(): void {
@@ -342,8 +345,8 @@ export function createPressureSequenceValve(
       {
         x: geo.stageX,
         portY: geo.portY,
-        top: geo.stageTop,
-        bottom: geo.stageBottom,
+        top: 18,
+        bottom: 42,
         halfW: geo.stageHalfW,
       },
       () => setPressure,

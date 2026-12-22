@@ -24,6 +24,8 @@ export interface ConnectionSnapshot {
   stubStartLen: number | null;
   stubEndLen: number | null;
   dashed?: boolean;
+  /** A control line kept solid (see wires/controlLines.ts). */
+  solid?: boolean;
 }
 
 /** Title-block fields alongside the project name (see AppState's own projectAuthor/etc. doc) -

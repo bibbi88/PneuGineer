@@ -1,5 +1,7 @@
 import type { ConductivityContext, PortDef } from '../../core/types';
 import { createLabeledPort, createSvgEl } from './svgHelpers';
+import { airPilot, PILOT_LINE, pilotTriangle } from './pilotSymbol';
+import { buttonSymbol, type ButtonHead } from './buttonSymbol';
 import { addSpringZigzag, SPRING_DEFAULT_GEOMETRY } from './spring';
 import { drawSolenoid, markDuplicateLabel } from '../solenoidValves';
 import { getSignal } from '../../sim/signals';
@@ -48,10 +50,10 @@ export function readPilotSupply(data: Record<string, unknown>): PilotSupply {
 }
 
 const STROKE = 2;
-/** The pilot stage's box on the end face, and the air pilot's triangle. */
+/** The pilot stage's box on the end face. */
 const PILOT_BOX_W = 16;
-const TRI_W = 18;
-const TRI_H = 15;
+/** The middle of that box, out from the end face - where its pilot air comes in. */
+export const PILOT_STAGE_MID = PILOT_BOX_W / 2;
 
 function line(x1: number, y1: number, x2: number, y2: number, w = STROKE): SVGElement {
   return createSvgEl('line', { x1, y1, x2, y2, stroke: '#111', 'stroke-width': w });
@@ -64,8 +66,8 @@ export interface EndDrawing {
   cy: number;
   /** For an air pilot: where its port sits, which the pilot line runs out to. */
   portX?: number;
-  /** For an external pilot: how far down the dashed pilot line runs (the body's bottom edge). */
-  bodyBottom?: number;
+  /** How a push button's head is drawn. */
+  buttonHead?: ButtonHead;
   /** Put a coil's or sensor's name under the actuator - on a 5/3, whose centring spring takes
    * the room above it. */
   labelBelow?: boolean;
@@ -73,9 +75,9 @@ export interface EndDrawing {
 
 /**
  * Draws one end's actuator into `group` (cleared first), with the pilot stage in front of it
- * when pilot-operated: a small box on the end face holding a filled triangle (ISO 1219-1), and
- * for an external pilot a dashed pilot line from it down to the body's bottom edge, where port
- * X takes it on. An air pilot is drawn as its triangle and the line out to its port; the port
+ * when pilot-operated: a small box on the end face holding an open triangle (ISO 1219-1: a
+ * filled one would mean hydraulic). An external pilot's line to it comes from port X (see
+ * createPilotSupplyPort). An air pilot is drawn as its triangle and the line out to its port; the port
  * itself belongs to the caller. A solenoid or roller carries `label` (its coil or sensor).
  */
 export function drawActuator(
@@ -115,52 +117,14 @@ export function drawActuator(
         stroke: '#111',
         'stroke-width': STROKE,
       }),
-      createSvgEl('polygon', {
-        points: [
-          [edge + dir * 3, cy],
-          [edge + dir * 12, cy - 5],
-          [edge + dir * 12, cy + 5],
-        ]
-          .map((p) => p.join(','))
-          .join(' '),
-        fill: '#111',
-      }),
+      pilotTriangle(edge + dir * 3, cy, -dir, 0, 9, 10),
     );
-    if (pilot === 'external' && at.bodyBottom !== undefined) {
-      const lx = edge + dir * (PILOT_BOX_W / 2);
-      group.appendChild(
-        createSvgEl('line', {
-          x1: lx,
-          y1: cy + 9,
-          x2: lx,
-          y2: at.bodyBottom,
-          stroke: '#111',
-          'stroke-width': 1.5,
-          'stroke-dasharray': '4 3',
-        }),
-      );
-    }
     edge += dir * PILOT_BOX_W;
   }
 
   if (kind === 'air') {
     // Triangle, apex on the end face, then the pilot line out to the port.
-    const base = edge + dir * TRI_W;
-    group.append(
-      createSvgEl('polygon', {
-        points: [
-          [edge, cy],
-          [base, cy - TRI_H / 2],
-          [base, cy + TRI_H / 2],
-        ]
-          .map((p) => p.join(','))
-          .join(' '),
-        fill: 'none',
-        stroke: '#111',
-        'stroke-width': STROKE,
-      }),
-    );
-    if (at.portX !== undefined) group.appendChild(line(base, cy, at.portX, cy));
+    group.append(...airPilot(side, edge, cy, at.portX ?? edge + dir * 40));
     return;
   }
 
@@ -174,13 +138,7 @@ export function drawActuator(
   }
 
   if (kind === 'button') {
-    // Push button, as on the 3/2 push-button valve: two arms out to the button's bar.
-    const out = edge + dir * 20;
-    group.append(
-      line(edge, cy - 10, out, cy - 10),
-      line(edge, cy + 10, out, cy + 10),
-      line(out, cy - 20, out, cy + 20),
-    );
+    group.append(...buttonSymbol(side, edge, cy, at.buttonHead ?? 'round'));
     return;
   }
 
@@ -217,31 +175,35 @@ export function drawActuator(
 }
 
 /**
- * The external pilot supply port X, fixed under the body's left end, with a short dashed lead up
- * to the body - drawn into `svg`; the returned group is shown only while the valve has an
- * external pilot.
+ * The external pilot supply port X, fixed under the body's left end, and the dashed control line
+ * from it - along just below the body - to each end's pilot stage. The stages slide with the
+ * valve and X doesn't, so `runTo` (canvas coordinates: each stage's middle) redraws the line
+ * whenever the valve moves. Drawn over `body` but under the ports; the returned group is shown
+ * only while the valve has an external pilot.
  */
 export function createPilotSupplyPort(
   svg: SVGSVGElement,
+  body: SVGElement,
   x: number,
   bodyBottomY: number,
   portY: number,
-): { group: SVGGElement; port: PortDef } {
+): { group: SVGGElement; port: PortDef; runTo(stages: Array<{ x: number; y: number }>): void } {
   const group = createSvgEl('g');
-  group.appendChild(
-    createSvgEl('line', {
-      x1: x,
-      y1: bodyBottomY,
-      x2: x,
-      y2: portY,
-      stroke: '#111',
-      'stroke-width': 1.5,
-      'stroke-dasharray': '4 3',
-    }),
-  );
-  svg.appendChild(group);
+  const run = createSvgEl('path', { class: 'pilotSupplyLine', fill: 'none', ...PILOT_LINE });
+  group.appendChild(run);
+  svg.insertBefore(group, body.nextSibling);
   const port = createLabeledPort(group, 'X', x, portY, 'V', 'left');
-  return { group, port };
+  const runY = bodyBottomY + 5;
+  return {
+    group,
+    port,
+    runTo(stages) {
+      run.setAttribute(
+        'd',
+        stages.map((s) => `M ${x} ${portY} V ${runY} H ${s.x} V ${s.y + 9}`).join(' '),
+      );
+    },
+  };
 }
 
 /** What the valve's ends are, and the names and states they go by - for `isEndActuated`. */

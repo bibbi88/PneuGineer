@@ -6,6 +6,11 @@ import { listAllSensorLabels } from '../components/shared/sensorPositions';
 import { nextFreeSolenoidKeys } from '../components/solenoidValves';
 import { VALVE_52_DEFAULT_GEOMETRY } from '../components/valve52';
 import {
+  BUTTON_HEAD_LABELS,
+  readButtonHead,
+  type ButtonHead,
+} from '../components/shared/buttonSymbol';
+import {
   ACTUATOR_LABELS,
   PILOT_SUPPLY_LABELS,
   readPilotSupply,
@@ -218,6 +223,21 @@ export function renderValveConfigurator(container: HTMLElement, comp: Component)
       sel.addEventListener('change', () => apply({ [sensorField]: sel.value }));
       container.appendChild(row(`${label} roller sensor`, sel));
     }
+  }
+
+  if (left === 'button' || right === 'button') {
+    container.appendChild(
+      row(
+        'Button symbol',
+        select(
+          Object.keys(BUTTON_HEAD_LABELS) as ButtonHead[],
+          BUTTON_HEAD_LABELS,
+          readButtonHead(cfg.buttonHead),
+          'Button symbol',
+          (v) => apply({ buttonHead: v }),
+        ),
+      ),
+    );
   }
 
   container.appendChild(

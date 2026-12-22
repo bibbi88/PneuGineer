@@ -6,6 +6,7 @@ import type { Valve52EndKind } from './cutaway/valve52Cutaway';
 import { buildComponentShell, createPort, createSvgEl } from './shared/svgHelpers';
 import { appState } from '../app/AppState';
 import { Modes } from '../app/modes';
+import { readButtonHead, type ButtonHead } from './shared/buttonSymbol';
 import { setSilencerState, type SilencerOption } from './shared/silencer';
 import { addSpringZigzag, SPRING_DEFAULT_GEOMETRY } from './shared/spring';
 import {
@@ -20,6 +21,7 @@ import {
   drawActuator,
   isActuator,
   isEndActuated,
+  PILOT_STAGE_MID,
   readPilotSupply,
   type Actuator,
   type PilotSupply,
@@ -127,6 +129,7 @@ export function createValve53Configurable(compLayer: HTMLElement, x: number, y: 
 
   const supply = createPilotSupplyPort(
     svg,
+    gInner,
     geo.gx0 - geo.w0 + 20,
     geo.gy0 + H0,
     geo.gy0 + H0 + geo.fixedPortLead,
@@ -146,6 +149,7 @@ export function createValve53Configurable(compLayer: HTMLElement, x: number, y: 
   let latched = false;
   let silencer3: SilencerOption = 'silencer';
   let silencer5: SilencerOption = 'silencer';
+  let buttonHead: ButtonHead = 'round';
 
   /** The centre cell's paths for the chosen centre function. */
   function drawCentre(): void {
@@ -191,7 +195,7 @@ export function createValve53Configurable(compLayer: HTMLElement, x: number, y: 
         edgeX: end.edge,
         cy: ACT_Y,
         portX: end.edge + dir * PILOT_PORT_OUT,
-        bodyBottom: H0,
+        buttonHead,
         labelBelow: true,
       });
       end.portGroup.style.display = kind === 'air' ? '' : 'none';
@@ -202,6 +206,10 @@ export function createValve53Configurable(compLayer: HTMLElement, x: number, y: 
   function applyState(shown: State53 = state): void {
     const shift = shown === 'L' ? 0 : shown === 'C' ? -cellW : -cellW * 2;
     gInner.setAttribute('transform', `translate(${geo.gx0 + shift},${geo.gy0})`);
+    supply.runTo([
+      { x: geo.gx0 + shift - PILOT_STAGE_MID, y: geo.gy0 + ACT_Y },
+      { x: geo.gx0 + shift + W0 * 3 + PILOT_STAGE_MID, y: geo.gy0 + ACT_Y },
+    ]);
   }
 
   // While stopped, a roller its cylinder holds down at rest is drawn shifting the valve, as the
@@ -291,6 +299,7 @@ export function createValve53Configurable(compLayer: HTMLElement, x: number, y: 
         customName: shell.getCustomName(),
         silencer3,
         silencer5,
+        buttonHead,
       };
     },
     restore(data: Record<string, unknown>): void {
@@ -308,6 +317,7 @@ export function createValve53Configurable(compLayer: HTMLElement, x: number, y: 
           : 'C';
       shell.setNameVisible(Boolean(data.showName));
       shell.setCustomName((data.customName as string | null) ?? null);
+      buttonHead = readButtonHead(data.buttonHead);
       silencer3 = (data.silencer3 as SilencerOption) ?? 'silencer';
       silencer5 = (data.silencer5 as SilencerOption) ?? 'silencer';
       setSilencerState(fixedPorts['3'], silencer3El, silencer3);

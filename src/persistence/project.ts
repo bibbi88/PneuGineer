@@ -83,6 +83,7 @@ export function serializeProject(name: string): ProjectFileV1 {
       stubStartLen: c.stubStartLen,
       stubEndLen: c.stubEndLen,
       dashed: c.dashed,
+      ...(c.solid ? { solid: true } : {}),
     })),
   };
 }
@@ -190,6 +191,7 @@ function loadProjectUnchecked(
       conn.stubStartLen = snap.stubStartLen;
       conn.stubEndLen = snap.stubEndLen;
       conn.dashed = snap.dashed;
+      conn.solid = snap.solid;
     }
   });
 
@@ -221,6 +223,7 @@ export function projectSignature(file: ProjectFileV1): string {
       w.stubStartLen,
       w.stubEndLen,
       w.dashed ?? false,
+      w.solid ?? false,
     ]),
     meta: file.meta ?? null,
     pageFrame: file.pageFrame ?? null,

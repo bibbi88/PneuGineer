@@ -2,7 +2,7 @@ import type { Component, ConductivityContext, PortConnection } from '../core/typ
 import { uid } from '../core/ids';
 import { attachCutaway, symbolArtIn } from './cutaway/attach';
 import { drawShuttleCutaway } from './cutaway/shuttleCutaway';
-import { buildComponentShell, createSvgEl, createLabeledPort } from './shared/svgHelpers';
+import { buildComponentShell, createSvgEl, createPort, createPortLabel } from './shared/svgHelpers';
 import { orValveFlowRule } from './shared/shuttle';
 
 export const OR_VALVE_TYPE = 'orValve';
@@ -125,11 +125,15 @@ export function createOrValve(compLayer: HTMLElement, x: number, y: number): Com
   const { a: A, b: B, out: OUT } = drawOrValveBody(g, geo);
   shell.svg.appendChild(g);
 
+  // Numbered as on a real one: both inputs 1, the outlet 2.
   const ports = {
-    A: createLabeledPort(g, 'A', A.cx, A.cy, 'H', 'left'),
-    B: createLabeledPort(g, 'B', B.cx, B.cy, 'H', 'left'),
-    OUT: createLabeledPort(g, 'OUT', OUT.cx, OUT.cy, 'V', 'left'),
+    A: createPort(g, 'A', A.cx, A.cy, 'H'),
+    B: createPort(g, 'B', B.cx, B.cy, 'H'),
+    OUT: createPort(g, 'OUT', OUT.cx, OUT.cy, 'V'),
   };
+  createPortLabel(g, A.cx, A.cy, '1', { dy: -10 });
+  createPortLabel(g, B.cx, B.cy, '1', { dy: -10 });
+  createPortLabel(g, OUT.cx, OUT.cy, '2', { anchor: 'end', dx: -14, dy: 4 });
 
   const comp: Component = {
     id: uid(),

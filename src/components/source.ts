@@ -48,22 +48,12 @@ export const SOURCE_DEFAULT_GEOMETRY: SourceGeometry = {
 };
 
 export function drawSourceBody(g: SVGElement, geo: SourceGeometry): { cx: number; portY: number } {
+  // ISO 1219-1's pneumatic pressure source: an open triangle, pointing the way the air goes.
+  const top = geo.cy - geo.r;
   g.appendChild(
-    createSvgEl('circle', {
-      cx: geo.cx,
-      cy: geo.cy,
-      r: geo.r,
+    createSvgEl('path', {
+      d: `M ${geo.cx} ${top} L ${geo.cx + geo.r} ${top + geo.r * 1.8} H ${geo.cx - geo.r} Z`,
       fill: '#fff',
-      stroke: '#111',
-      'stroke-width': 2,
-    }),
-  );
-  g.appendChild(
-    createSvgEl('circle', {
-      cx: geo.cx,
-      cy: geo.cy,
-      r: geo.r * 0.55,
-      fill: 'none',
       stroke: '#111',
       'stroke-width': 2,
     }),

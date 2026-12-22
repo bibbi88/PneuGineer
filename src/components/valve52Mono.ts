@@ -7,8 +7,9 @@ import {
   createPort,
   createLabeledPort,
   createPortLabel,
-  addDoubleArrowMarker,
 } from './shared/svgHelpers';
+import { airPilot } from './shared/pilotSymbol';
+import { drawCells52, readFlowArrows, type FlowArrows } from './shared/cells52';
 import { createSilencerSymbol, setSilencerState, type SilencerOption } from './shared/silencer';
 import { addSpringZigzag, SPRING_DEFAULT_GEOMETRY } from './shared/spring';
 
@@ -28,9 +29,6 @@ export interface Valve52MonoGeometry {
   extraH: number;
   stroke: number;
   font: number;
-  triHRatio: number;
-  triWRatio: number;
-  triGap: number;
   pilotPortOffset: number;
   pilotLinkGap: number;
   cellArrowInset: number;
@@ -58,9 +56,6 @@ export const VALVE_52_MONO_DEFAULT_GEOMETRY: Valve52MonoGeometry = {
   extraH: 48,
   stroke: 2,
   font: 10,
-  triHRatio: 0.25,
-  triWRatio: 1.2,
-  triGap: 7,
   pilotPortOffset: 24,
   // 16 rather than the "natural" 15: lands the pilot port (14) exactly on the grid too, given
   // the extraH fix above.
@@ -76,29 +71,6 @@ export const VALVE_52_MONO_DEFAULT_GEOMETRY: Valve52MonoGeometry = {
   springZigH: SPRING_DEFAULT_GEOMETRY.springZigH,
 };
 
-function addDoubleArrow(
-  parent: SVGElement,
-  x1: number,
-  y1: number,
-  x2: number,
-  y2: number,
-  stroke: number,
-  arrowId: string,
-): void {
-  parent.appendChild(
-    createSvgEl('line', {
-      x1,
-      y1,
-      x2,
-      y2,
-      stroke: '#111',
-      'stroke-width': stroke,
-      'marker-start': `url(#${arrowId})`,
-      'marker-end': `url(#${arrowId})`,
-    }),
-  );
-}
-
 export interface Valve52MonoBody {
   gInner: SVGGElement;
   midX: number;
@@ -106,6 +78,7 @@ export interface Valve52MonoBody {
   port14: PortDef;
   silencer3El: SVGGElement;
   silencer5El: SVGGElement;
+  setFlowArrows(arrows: FlowArrows): void;
 }
 
 export function drawValve52MonoBody(
@@ -116,53 +89,13 @@ export function drawValve52MonoBody(
   const W0 = geo.w0;
   const H0 = geo.h0;
   const BODY_W = W0 * 2;
-  const TRI_H = H0 * geo.triHRatio;
-  const TRI_W = TRI_H * geo.triWRatio;
   const PILOT_CY = H0 / 2;
   const PORT14_LOCAL_X = -geo.pilotLinkGap - geo.pilotPortOffset;
-
-  addDoubleArrowMarker(svg, arrowId);
 
   const gInner = createSvgEl('g');
 
   const gSlide = createSvgEl('g');
-  const cell0 = createSvgEl('g');
-  cell0.appendChild(
-    createSvgEl('rect', {
-      x: 0,
-      y: 0,
-      width: W0,
-      height: H0,
-      fill: '#fff',
-      stroke: '#111',
-      'stroke-width': geo.stroke,
-    }),
-  );
-  addDoubleArrow(cell0, W0 / 2, H0, geo.cellArrowInset, 0, geo.stroke, arrowId);
-  addDoubleArrow(
-    cell0,
-    W0 - geo.cellArrowInset,
-    0,
-    W0 - geo.cellArrowInset,
-    H0,
-    geo.stroke,
-    arrowId,
-  );
-
-  const cell1 = createSvgEl('g', { transform: `translate(${W0},0)` });
-  cell1.appendChild(
-    createSvgEl('rect', {
-      x: 0,
-      y: 0,
-      width: W0,
-      height: H0,
-      fill: '#fff',
-      stroke: '#111',
-      'stroke-width': geo.stroke,
-    }),
-  );
-  addDoubleArrow(cell1, W0 / 2, H0, W0 - geo.cellArrowInset, 0, geo.stroke, arrowId);
-  addDoubleArrow(cell1, geo.cellArrowInset, 0, geo.cellArrowInset, H0, geo.stroke, arrowId);
+  const { cells, setFlowArrows } = drawCells52(svg, geo, arrowId);
 
   // The spring (same symbol as the 3/2 push-button/air-piloted valves' own spring) sits where
   // the second pilot used to be, sliding with the two-cell picture just like theirs slides with
@@ -170,51 +103,12 @@ export function drawValve52MonoBody(
   const spring = createSvgEl('g', { transform: `translate(${BODY_W},${PILOT_CY})` });
   addSpringZigzag(spring, 0, geo.springSpan, 0, geo.stroke, geo);
 
-  gSlide.append(cell0, cell1, spring);
+  gSlide.append(...cells, spring);
 
-  function addTriangleAndWallLine(parent: SVGElement): void {
-    const tipX = -geo.triGap;
-    const points = [
-      [tipX, PILOT_CY],
-      [tipX - TRI_W, PILOT_CY - TRI_H / 2],
-      [tipX - TRI_W, PILOT_CY + TRI_H / 2],
-    ];
-    parent.appendChild(
-      createSvgEl('polygon', {
-        points: points.map((p) => p.join(',')).join(' '),
-        fill: 'none',
-        stroke: '#111',
-        'stroke-width': geo.stroke,
-      }),
-    );
-    parent.appendChild(
-      createSvgEl('line', {
-        x1: tipX,
-        y1: PILOT_CY,
-        x2: 0,
-        y2: PILOT_CY,
-        stroke: '#111',
-        'stroke-width': geo.stroke,
-      }),
-    );
-  }
-
+  // The control line reaches the pilot port's exact center (not just close to it): a connected
+  // port's own circle is hidden, so any gap here would show up as a visible break in the wire.
   const gP14 = createSvgEl('g');
-  addTriangleAndWallLine(gP14);
-
-  // Reaches the pilot port's exact center (not just close to it, which is what a visible port
-  // circle would otherwise be relied on to bridge) - since a connected port's own circle is
-  // hidden, any gap here would show up as a visible blank break in the wire.
-  gP14.appendChild(
-    createSvgEl('line', {
-      x1: PORT14_LOCAL_X,
-      y1: PILOT_CY,
-      x2: -geo.triGap - TRI_W,
-      y2: PILOT_CY,
-      stroke: '#111',
-      'stroke-width': geo.stroke,
-    }),
-  );
+  gP14.append(...airPilot('left', 0, PILOT_CY, PORT14_LOCAL_X));
 
   const port14 = createPort(svg, '14', PORT14_LOCAL_X, PILOT_CY, 'H', {
     isPilot: true,
@@ -317,7 +211,7 @@ export function drawValve52MonoBody(
   setSilencerState(fixedPorts['5'], silencer5El, 'silencer');
   svg.append(silencer3El, silencer5El);
 
-  return { gInner, midX: W0, fixedPorts, port14, silencer3El, silencer5El };
+  return { gInner, midX: W0, fixedPorts, port14, silencer3El, silencer5El, setFlowArrows };
 }
 
 export function createValve52Mono(compLayer: HTMLElement, x: number, y: number): Component {
@@ -339,15 +233,13 @@ export function createValve52Mono(compLayer: HTMLElement, x: number, y: number):
   svg.style.overflow = 'visible';
 
   const arrowId = `arrow-v52m-${uid()}`;
-  const { gInner, midX, fixedPorts, port14, silencer3El, silencer5El } = drawValve52MonoBody(
-    svg,
-    geo,
-    arrowId,
-  );
+  const { gInner, midX, fixedPorts, port14, silencer3El, silencer5El, setFlowArrows } =
+    drawValve52MonoBody(svg, geo, arrowId);
   shell.followFrame(gInner, geo.gx0 - geo.w0, geo.gy0);
 
   let silencer3: SilencerOption = 'silencer';
   let silencer5: SilencerOption = 'silencer';
+  let flowArrows: FlowArrows = 'single';
   let state: 0 | 1 = 1;
 
   function setShift(shift: number): void {
@@ -397,12 +289,15 @@ export function createValve52Mono(compLayer: HTMLElement, x: number, y: number):
         customName: shell.getCustomName(),
         silencer3,
         silencer5,
+        flowArrows,
       };
     },
     restore(data: Record<string, unknown>): void {
       state = data.state as 0 | 1;
       shell.setNameVisible(Boolean(data.showName));
       shell.setCustomName((data.customName as string | null) ?? null);
+      flowArrows = readFlowArrows(data.flowArrows);
+      setFlowArrows(flowArrows);
       silencer3 = (data.silencer3 as SilencerOption) ?? 'silencer';
       silencer5 = (data.silencer5 as SilencerOption) ?? 'silencer';
       setSilencerState(fixedPorts['3'], silencer3El, silencer3);

@@ -11,6 +11,8 @@ import {
   SLIDING_VALVE_W,
   type SlidingValve32Geometry,
 } from './shared/slidingValve32';
+import type { SilencerOption } from './shared/silencer';
+import { pilotLine, pilotTriangle } from './shared/pilotSymbol';
 import { addSpringZigzag, SPRING_DEFAULT_GEOMETRY } from './shared/spring';
 
 export const COUNTER_TYPE = 'counter';
@@ -41,18 +43,6 @@ const PORT_Y_Y = 80;
 
 function seg(x1: number, y1: number, x2: number, y2: number, width = 2): SVGElement {
   return createSvgEl('line', { x1, y1, x2, y2, stroke: '#111', 'stroke-width': width });
-}
-
-function pilotTriangle(tipX: number, tipY: number, dx: number, dy: number): SVGElement {
-  // A filled air-pilot triangle, its tip at (tipX, tipY), pointing along (dx, dy).
-  const bx = tipX - dx * 12;
-  const by = tipY - dy * 12;
-  const px = -dy * 6;
-  const py = dx * 6;
-  return createSvgEl('path', {
-    d: `M ${tipX} ${tipY} L ${bx + px} ${by + py} L ${bx - px} ${by - py} Z`,
-    fill: '#111',
-  });
 }
 
 /**
@@ -86,11 +76,11 @@ export function createCounter(compLayer: HTMLElement, x: number, y: number): Com
     }),
     seg(BOX_X + BOX_W, cy, 0, cy),
     // Z: count input, into the element's left side.
-    seg(PORT_Z_X, cy, BOX_X - 12, cy),
-    pilotTriangle(BOX_X, cy, 1, 0),
+    pilotLine(PORT_Z_X, cy, BOX_X - 12, cy),
+    pilotTriangle(BOX_X, cy, 1, 0, 12, 12),
     // Y: reset input, into its underside.
-    seg(PORT_Y_X, PORT_Y_Y, PORT_Y_X, BOX_Y + BOX_H + 12),
-    pilotTriangle(PORT_Y_X, BOX_Y + BOX_H, 0, -1),
+    pilotLine(PORT_Y_X, PORT_Y_Y, PORT_Y_X, BOX_Y + BOX_H + 12),
+    pilotTriangle(PORT_Y_X, BOX_Y + BOX_H, 0, -1, 12, 12),
   );
   const zLabel = createSvgEl('text', { x: PORT_Z_X + 8, y: cy - 10, 'font-size': 11 });
   zLabel.textContent = '12 (Z)';
@@ -181,7 +171,7 @@ export function createCounter(compLayer: HTMLElement, x: number, y: number): Com
       preset = Number.isFinite(p) ? Math.min(MAX_PRESET, Math.max(1, p)) : DEFAULT_PRESET;
       shell.setNameVisible(Boolean(data.showName));
       shell.setCustomName((data.customName as string | null) ?? null);
-      valve.setSilencer((data.silencer3 as 'none' | 'silencer') ?? 'silencer');
+      valve.setSilencer((data.silencer3 as SilencerOption) ?? 'silencer');
       draw();
     },
     reset(): void {

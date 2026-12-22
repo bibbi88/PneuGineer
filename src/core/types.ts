@@ -243,6 +243,8 @@ export interface Connection {
   stubStartLen: number | null;
   stubEndLen: number | null;
   dashed?: boolean;
+  /** Drawn solid by choice, though it's a control line, which is dashed otherwise. */
+  solid?: boolean;
   pathEl: SVGPathElement;
   /** Wider, invisible path stacked on top of pathEl so clicking/right-clicking the wire is easier. */
   hitEl: SVGPathElement;

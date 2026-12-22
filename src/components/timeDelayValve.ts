@@ -11,6 +11,8 @@ import {
   SLIDING_VALVE_OFFSET_X,
   SLIDING_VALVE_OFFSET_Y,
 } from './shared/slidingValve32';
+import { pilotLine, pilotTriangle } from './shared/pilotSymbol';
+import type { SilencerOption } from './shared/silencer';
 import { addSpringZigzag, SPRING_DEFAULT_GEOMETRY } from './shared/spring';
 import { drawBallCheckSymbol } from './shared/checkValveSymbol';
 import { appState } from '../app/AppState';
@@ -107,7 +109,7 @@ export const TIME_DELAY_VALVE_DEFAULT_GEOMETRY: TimeDelayValveGeometry = {
   // -102: puts port 12 on the 10px grid (170 left of the canvas center) - see src/core/grid.ts.
   pilotPortX: -102,
   pilotBaseX: -14,
-  pilotTipX: -2,
+  pilotTipX: 0,
   pilotHalfHeight: 6,
   reservoirX: -26,
   reservoirW: 30,
@@ -153,7 +155,11 @@ export function drawTimeDelayValveActuator(
   mover: SVGGElement,
   svg: SVGSVGElement,
   geo: TimeDelayValveGeometry,
-): { port12: ReturnType<typeof createPort>; setOffDelay(offDelay: boolean): void } {
+): {
+  port12: ReturnType<typeof createPort>;
+  label12: SVGTextElement;
+  setOffDelay(offDelay: boolean): void;
+} {
   const cy = SLIDING_VALVE_H / 2;
   const parts = createSvgEl('g');
 
@@ -174,12 +180,9 @@ export function drawTimeDelayValveActuator(
   // Pilot line, port 12 -> flow control -> reservoir tee -> pilot triangle on the valve wall.
   const fcLeft = geo.flowControlX - geo.flowControlHalf;
   const fcRight = geo.flowControlX + geo.flowControlHalf;
-  parts.append(seg(geo.pilotPortX, cy, geo.pilotBaseX, cy));
-  parts.appendChild(
-    createSvgEl('path', {
-      d: `M ${geo.pilotBaseX} ${cy - geo.pilotHalfHeight} L ${geo.pilotTipX} ${cy} L ${geo.pilotBaseX} ${cy + geo.pilotHalfHeight} Z`,
-      fill: '#111',
-    }),
+  parts.append(
+    pilotLine(geo.pilotPortX, cy, geo.pilotBaseX, cy),
+    pilotTriangle(geo.pilotTipX, cy, 1, 0, geo.pilotTipX - geo.pilotBaseX, geo.pilotHalfHeight * 2),
   );
 
   // Throttle: two arcs pinching the line, with the diagonal arrow that makes it adjustable.
@@ -255,7 +258,7 @@ export function drawTimeDelayValveActuator(
     offDelayCheck.style.display = offDelay ? '' : 'none';
   }
   setOffDelay(false);
-  return { port12, setOffDelay };
+  return { port12, label12, setOffDelay };
 }
 
 /**
@@ -291,7 +294,7 @@ export function createTimeDelayValve(compLayer: HTMLElement, x: number, y: numbe
   );
   const valve = buildSlidingValve32Body(shell.svg, `arrow-delay-${uid()}`, GEOMETRY);
   shell.followFrame(valve.mover, valve.rest.x, valve.rest.y);
-  const { port12, setOffDelay } = drawTimeDelayValveActuator(valve.mover, shell.svg, geo);
+  const { port12, label12, setOffDelay } = drawTimeDelayValveActuator(valve.mover, shell.svg, geo);
   setOffDelay(offDelay);
 
   // Not part of the mover (doesn't slide) - positioned in canvas-absolute coordinates instead.
@@ -414,9 +417,11 @@ export function createTimeDelayValve(compLayer: HTMLElement, x: number, y: numbe
       shell.setDefaultName(defaultName(offDelay, normallyOpen));
       shell.setNameVisible(Boolean(data.showName));
       shell.setCustomName((data.customName as string | null) ?? null);
-      valve.setSilencer((data.silencer3 as 'none' | 'silencer') ?? 'silencer');
+      valve.setSilencer((data.silencer3 as SilencerOption) ?? 'silencer');
       updateLabel();
       valve.setSwapped(normallyOpen);
+      // 12 connects 1 to 2, 10 shuts 1 off; the port's own key stays '12'.
+      label12.textContent = normallyOpen ? '10' : '12';
       valve.setActive(active);
     },
     flowDevice,
@@ -450,6 +455,8 @@ export function createTimeDelayValve(compLayer: HTMLElement, x: number, y: numbe
   });
 
   valve.setSwapped(normallyOpen);
+  // 12 connects 1 to 2, 10 shuts 1 off; the port's own key stays '12'.
+  label12.textContent = normallyOpen ? '10' : '12';
   valve.setActive(false);
 
   // The cutaway view: the valve, piloted from a reservoir filled through a throttle - the

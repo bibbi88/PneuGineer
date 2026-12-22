@@ -10,6 +10,7 @@ import {
   redrawAllConnections,
 } from '../wires/connection';
 import { SOURCE_TYPE } from '../components/source';
+import { PORT_END_LABELS, type SilencerOption } from '../components/shared/silencer';
 import { snap } from '../core/grid';
 
 /** Same shape as spawn.ts's spawnComponent - injected rather than imported directly, since
@@ -49,21 +50,21 @@ function silencerKey(comp: Component, portKey: PortKey): string | null {
   return key in comp.snapshot() ? key : null;
 }
 
-function setSilencer(comp: Component, key: string, on: boolean): void {
-  comp.restore({ ...comp.snapshot(), [key]: on ? 'silencer' : 'none' });
+function setPortEnd(comp: Component, key: string, end: SilencerOption): void {
+  comp.restore({ ...comp.snapshot(), [key]: end });
   redrawAllConnections();
   appState.markDirty();
 }
 
-/** Wires up "right-click a port -> None / Pressure source / Silencer" so a supply (or, on an
- * exhaust port, a silencer) can be added to any port without leaving the canvas. Picking
+/** Wires up "right-click a port -> None / Pressure source / Exhaust / Silencer" so a supply (or,
+ * on an exhaust port, an exhaust or a silencer) can be added to any port without leaving the canvas. Picking
  * "Pressure source" adds a new source component and a wire straight to this port; picking "None"
  * removes that wire, plus the source itself if nothing else is still using it (a source shared
  * with another port is left in place - only the wire to *this* port goes). A source added this
  * way can always also just be deleted manually like any other component.
  *
- * "Silencer" is offered only on ports with a built-in silencer option (the valves' exhaust ports,
- * same setting as the inspector's "Port 3 silencer") and only while nothing but a quick-added
+ * "Exhaust" and "Silencer" are offered only on ports with a built-in silencer option (the valves' exhaust ports,
+ * same setting as the inspector's "Port 3 end") and only while nothing but a quick-added
  * source is wired there - a silencer can't share a port with a wire. A silenced port's own dot
  * stops taking clicks (shared/silencer.ts), so the silencer symbol itself opens the same menu. */
 export function wireUpPortContextMenu(
@@ -79,7 +80,8 @@ export function wireUpPortContextMenu(
 
       const attached = findAttachedSource(comp, port.key);
       const silKey = silencerKey(comp, port.key);
-      const silenced = silKey !== null && comp.snapshot()[silKey] === 'silencer';
+      const end = (silKey !== null ? comp.snapshot()[silKey] : 'none') as SilencerOption;
+      const silenced = end !== 'none';
       const otherWires = appState.connections.some(
         (c) =>
           c.id !== attached?.connectionId &&
@@ -104,14 +106,14 @@ export function wireUpPortContextMenu(
           label: attached || silenced ? 'None' : '✓ None',
           onClick: () => {
             removeAttachedSource();
-            if (silenced && silKey) setSilencer(comp, silKey, false);
+            if (silenced && silKey) setPortEnd(comp, silKey, 'none');
           },
         },
         {
           label: attached ? '✓ Pressure source' : 'Pressure source',
           onClick: () => {
             if (attached) return;
-            if (silenced && silKey) setSilencer(comp, silKey, false);
+            if (silenced && silKey) setPortEnd(comp, silKey, 'none');
             const rect = port.el.getBoundingClientRect();
             const portWorld = viewport.clientToWorld(
               rect.left + rect.width / 2,
@@ -127,14 +129,16 @@ export function wireUpPortContextMenu(
         },
       ];
       if (silKey && !otherWires) {
-        items.push({
-          label: silenced ? '✓ Silencer' : 'Silencer',
-          onClick: () => {
-            if (silenced) return;
-            removeAttachedSource();
-            setSilencer(comp, silKey, true);
-          },
-        });
+        for (const option of ['silencer', 'muffler'] as const) {
+          items.push({
+            label: `${end === option ? '✓ ' : ''}${PORT_END_LABELS[option]}`,
+            onClick: () => {
+              if (end === option) return;
+              removeAttachedSource();
+              setPortEnd(comp, silKey, option);
+            },
+          });
+        }
       }
       showContextMenu(e.clientX, e.clientY, items);
     };

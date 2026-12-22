@@ -5,6 +5,7 @@ import { attachValve52Cutaway } from './cutaway/valve52Attach';
 import { getSignal } from '../sim/signals';
 import { appState } from '../app/AppState';
 import { buildComponentShell, createSvgEl } from './shared/svgHelpers';
+import { readFlowArrows, type FlowArrows } from './shared/cells52';
 import { setSilencerState, type SilencerOption } from './shared/silencer';
 import { VALVE_52_MONO_DEFAULT_GEOMETRY, drawValve52MonoBody } from './valve52Mono';
 import { VALVE_52_DEFAULT_GEOMETRY, drawValve52Body } from './valve52';
@@ -180,6 +181,7 @@ export function createValve52Solenoid(compLayer: HTMLElement, x: number, y: numb
   let key = nextFreeSolenoidKeys(1)[0] ?? 'Y1';
   let silencer3: SilencerOption = 'silencer';
   let silencer5: SilencerOption = 'silencer';
+  let flowArrows: FlowArrows = 'single';
   let state: 0 | 1 = 1;
 
   function applyState(): void {
@@ -234,12 +236,15 @@ export function createValve52Solenoid(compLayer: HTMLElement, x: number, y: numb
         customName: shell.getCustomName(),
         silencer3,
         silencer5,
+        flowArrows,
       };
     },
     restore(data: Record<string, unknown>): void {
       key = (data.key as string) ?? key;
       shell.setNameVisible(Boolean(data.showName));
       shell.setCustomName((data.customName as string | null) ?? null);
+      flowArrows = readFlowArrows(data.flowArrows);
+      body.setFlowArrows(flowArrows);
       silencer3 = (data.silencer3 as SilencerOption) ?? 'silencer';
       silencer5 = (data.silencer5 as SilencerOption) ?? 'silencer';
       setSilencerState(body.fixedPorts['3'], body.silencer3El, silencer3);
@@ -308,6 +313,7 @@ export function createValve52SolenoidDouble(
   let key12 = freeKey12 ?? 'Y2';
   let silencer3: SilencerOption = 'silencer';
   let silencer5: SilencerOption = 'silencer';
+  let flowArrows: FlowArrows = 'single';
   let state: 0 | 1 = 1;
   let prev14 = false;
   let prev12 = false;
@@ -375,6 +381,7 @@ export function createValve52SolenoidDouble(
         customName: shell.getCustomName(),
         silencer3,
         silencer5,
+        flowArrows,
       };
     },
     restore(data: Record<string, unknown>): void {
@@ -383,6 +390,8 @@ export function createValve52SolenoidDouble(
       key12 = (data.key12 as string) ?? key12;
       shell.setNameVisible(Boolean(data.showName));
       shell.setCustomName((data.customName as string | null) ?? null);
+      flowArrows = readFlowArrows(data.flowArrows);
+      body.setFlowArrows(flowArrows);
       silencer3 = (data.silencer3 as SilencerOption) ?? 'silencer';
       silencer5 = (data.silencer5 as SilencerOption) ?? 'silencer';
       setSilencerState(body.fixedPorts['3'], body.silencer3El, silencer3);

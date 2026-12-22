@@ -176,13 +176,19 @@ describe('port right-click "silencer" option', () => {
 
     // A silenced port's own dot takes no clicks, so the menu opens from the symbol instead.
     openSilencerMenu(valve, '3');
-    expect(menuLabels()).toEqual(['None', 'Pressure source', '✓ Silencer']);
+    expect(menuLabels()).toEqual(['None', 'Pressure source', '✓ Exhaust', 'Silencer']);
     clickMenuItem('None');
     expect(valve.snapshot().silencer3).toBe('none');
 
     openPortMenu(getPort(valve, '3'));
-    expect(menuLabels()).toEqual(['✓ None', 'Pressure source', 'Silencer']);
+    expect(menuLabels()).toEqual(['✓ None', 'Pressure source', 'Exhaust', 'Silencer']);
     clickMenuItem('Silencer');
+    expect(valve.snapshot().silencer3).toBe('muffler');
+
+    // From one to the other directly.
+    openSilencerMenu(valve, '3');
+    expect(menuLabels()).toEqual(['None', 'Pressure source', 'Exhaust', '✓ Silencer']);
+    clickMenuItem('Exhaust');
     expect(valve.snapshot().silencer3).toBe('silencer');
   });
 
@@ -195,7 +201,7 @@ describe('port right-click "silencer" option', () => {
 
     openPortMenu(getPort(valve, '5'));
     clickMenuItem('Silencer');
-    expect(valve.snapshot().silencer5).toBe('silencer');
+    expect(valve.snapshot().silencer5).toBe('muffler');
     expect(appState.components).toHaveLength(1);
     expect(appState.connections).toHaveLength(0);
 
@@ -216,9 +222,9 @@ describe('port right-click "silencer" option', () => {
     expect(throttle.snapshot().silencerOUT).toBe('none');
 
     openPortMenu(getPort(throttle, 'OUT'));
-    expect(menuLabels()).toEqual(['✓ None', 'Pressure source', 'Silencer']);
+    expect(menuLabels()).toEqual(['✓ None', 'Pressure source', 'Exhaust', 'Silencer']);
     clickMenuItem('Silencer');
-    expect(throttle.snapshot().silencerOUT).toBe('silencer');
+    expect(throttle.snapshot().silencerOUT).toBe('muffler');
     expect(throttle.snapshot().silencerIN).toBe('none');
 
     openSilencerMenu(throttle, 'OUT');
