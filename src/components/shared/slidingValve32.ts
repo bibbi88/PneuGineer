@@ -45,7 +45,7 @@ export const SLIDING_VALVE_32_DEFAULT_GEOMETRY: SlidingValve32Geometry = {
   portEdgeGap: 12,
   arrowEdgeGap: 10,
   // The blocked port's bar and height as on the 5/2 and 5/3 valves (shared/cells52.ts).
-  tBlockBarHalfWidth: 8,
+  tBlockBarHalfWidth: 5,
   tBlockBottomGap: 10,
   tBlockStemGap: 10,
   silencerDir: 1,

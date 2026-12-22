@@ -68,7 +68,7 @@ export const VALVE_53_MONO_DEFAULT_GEOMETRY: Valve53MonoGeometry = {
   tightLabelDx: -8,
   tightLabelDy: 4,
   deadEndLen: 10,
-  deadEndCapHalf: 8,
+  deadEndCapHalf: 5,
   // A multiple of GRID_SIZE (10), like every other offset here: it becomes the pilot port's own
   // y-offset from the canvas center once drawn, so it has to land on the grid too - see
   // src/core/grid.ts. 10 also splits the 60-tall end face into even thirds.

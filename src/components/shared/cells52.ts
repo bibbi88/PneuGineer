@@ -13,9 +13,10 @@ export function readFlowArrows(v: unknown): FlowArrows {
   return v === 'double' ? 'double' : 'single';
 }
 
-/** A blocked port: a short line in from the cell wall with a bar across it. */
+/** A blocked port: a short line in from the cell wall with a bar across it - short enough to stay
+ * well clear of the cell's side wall, 10 from the port. */
 export const BLOCKED_LEN = 10;
-export const BLOCKED_BAR_HALF = 8;
+export const BLOCKED_BAR_HALF = 5;
 
 export interface Cells52 {
   /** [1->4 / 2->3 with 5 blocked, 1->2 / 4->5 with 3 blocked], side by side from x 0. */

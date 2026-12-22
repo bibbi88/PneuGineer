@@ -9,6 +9,9 @@ export const PILOT_LINE = {
 
 const TRI_W = 18;
 const TRI_H = 15;
+/** The outline's own point reaches this far past the corner it is drawn to; the corner is held back
+ * by it, so the point meets the valve wall instead of coming through it. */
+const POINT = 1.6;
 
 /** A dashed control line. */
 export function pilotLine(x1: number, y1: number, x2: number, y2: number): SVGLineElement {
@@ -30,7 +33,7 @@ export function pilotTriangle(
   const px = (-dy * width) / 2;
   const py = (dx * width) / 2;
   return createSvgEl('polygon', {
-    points: `${tipX},${tipY} ${bx + px},${by + py} ${bx - px},${by - py}`,
+    points: `${tipX - dx * POINT},${tipY - dy * POINT} ${bx + px},${by + py} ${bx - px},${by - py}`,
     fill: '#fff',
     stroke: '#111',
     'stroke-width': 2,
