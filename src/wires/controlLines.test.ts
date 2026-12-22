@@ -3,6 +3,10 @@ import type { Component, Connection } from '../core/types';
 import { appState } from '../app/AppState';
 import { createValve52 } from '../components/valve52';
 import { createPushButton32 } from '../components/pushButton32';
+import { createAndValve } from '../components/andValve';
+import { createSource } from '../components/source';
+import { createThrottleValve } from '../components/throttleValve';
+import { createCylinderDouble } from '../components/cylinderDouble';
 import { createJunction } from '../components/junction';
 import { createConnection, removeConnection, initWires, setWireDashed } from './connection';
 
@@ -43,6 +47,28 @@ describe('control lines', () => {
     expect(isDashed(feed)).toBe(false);
     removeConnection(working.id);
     expect(isDashed(feed)).toBe(true);
+  });
+
+  it('follows a signal back through an AND valve, but not into the valve that gives it', () => {
+    const and = createAndValve(layer(), 150, 100);
+    const source = createSource(layer(), 0, 200);
+    appState.addComponent(and);
+    appState.addComponent(source);
+    const signal = wire(button, '2', and, 'A');
+    const supply = wire(source, 'OUT', button, '1');
+    expect(isDashed(signal)).toBe(false);
+    const out = wire(and, 'OUT', valve, '14');
+    expect([out, signal, supply].map(isDashed)).toEqual([true, true, false]);
+  });
+
+  it('keeps a flow control in a working line solid', () => {
+    const throttle = createThrottleValve(layer(), 150, 100);
+    const cylinder = createCylinderDouble(layer(), 0, 200);
+    appState.addComponent(throttle);
+    appState.addComponent(cylinder);
+    const a = wire(valve, '4', throttle, 'IN');
+    const b = wire(throttle, 'OUT', cylinder, 'A');
+    expect([a, b].map(isDashed)).toEqual([false, false]);
   });
 
   it('can be made solid by hand, and dashed again', () => {

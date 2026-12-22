@@ -1767,12 +1767,14 @@ function sensorMarks(sc,g,bound){const X=SENSOR_X[sc.type];if(!X)return '';const
       +`<text x="${x}" y="8" text-anchor="middle" font-size="11" font-family="system-ui,Arial" fill="#111">${esc(t)}</text></g>`}
   return o}
 // The control lines, dashed as PneuGineer draws them (its wires/controlLines.ts): those into a valve's
-// control port, and those feeding a junction that goes on to nothing but control ports.
+// control port, and those whose air goes on to nothing but control ports.
 function pgControlLines(){const CP=new Set(['10','12','14','X']),all=SCH.conns,out=new Set(all.filter(c=>CP.has(c.from.port)||CP.has(c.to.port)));
-  const at=(c,id)=>c.from.id===id||c.to.id===id;
+  const on=(id,p)=>all.filter(c=>(c.from.id===id&&c.from.port===p)||(c.to.id===id&&c.to.port===p));
+  const TWO=new Set(['throttleValve','oneWayFlowControlValve','checkValve','pressureReducingValve','flowMeter']);
+  const onward=(c,e)=>{const t=SCH.comps.get(e.id)?.type;if(t==='junction')return on(e.id,e.port).filter(x=>x!==c);
+    const o=t==='andValve'||t==='orValve'?(e.port==='OUT'?null:'OUT'):t==='quickExhaustValve'?(e.port==='1'?'2':null):TWO.has(t)?(e.port==='IN'?'OUT':'IN'):null;return o?on(e.id,o):[]};
   for(let grew=out.size>0;grew;){grew=false;
-    for(const c of all){if(out.has(c))continue;
-      if([c.from,c.to].some(e=>{if(SCH.comps.get(e.id)?.type!=='junction')return false;const o=all.filter(x=>x!==c&&at(x,e.id));return o.length>0&&o.every(x=>out.has(x))})){out.add(c);grew=true}}}
+    for(const c of all)if(!out.has(c)&&[c.from,c.to].some(e=>{const n=onward(c,e);return n.length>0&&n.every(x=>out.has(x))})){out.add(c);grew=true}}
   return out}
 function schSvgStr(){
   if(!SCH||SCH.kind!=='pgcl')return '';
@@ -2703,7 +2705,7 @@ function vrDrop(i){const g=V3.grab[i];if(!g)return;delete V3.grab[i];
     else{undoS.pop()}
     if(g.tooFar)vrToast('The tube does not reach that far');updBtns();dirty=true}}
 V3.gs=[false,false];
-const LAB_BUILD='v18'; // shown in the headset, to tell which version a cached browser runs
+const LAB_BUILD='v19'; // shown in the headset, to tell which version a cached browser runs
 function vrErr(e){console.error(e);vrToast('Error: '+(e&&e.message||e))}
 function gripOn(i){if(V3.gs[i])return;V3.gs[i]=true;V3.gN=(V3.gN||0)+1;try{vrGrab(V3.ctrls[i],i,true)}catch(e){vrErr(e)}}
 function gripOff(i){if(!V3.gs[i])return;V3.gs[i]=false;if(V3.tg[i])return;try{vrDrop(i)}catch(e){vrErr(e)}}

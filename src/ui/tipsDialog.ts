@@ -103,7 +103,8 @@ const TIP_SECTIONS: TipSection[] = [
         'blocked), exhausted (4→5, 2→3) or pressurized (1→4, 1→2).',
       'Exhaust ports come as a plain exhaust (the open triangle) - the inspector can make it a ' +
         'silencer, or an open port to wire.',
-      'Lines to a valve’s control ports (10, 12, 14, X) are drawn dashed, as in ISO 1219. ' +
+      'Lines that only carry a signal to a valve’s control port (10, 12, 14, X), directly or ' +
+        'through AND/OR valves and the like, are drawn dashed, as in ISO 1219. ' +
         'Right-click a line to make it solid, or any other line dashed.',
       'The pressure reducing valve caps everything downstream of it at its set pressure: port ' +
         'and wire readouts show the reduced figure, and a cylinder behind one develops ' +
