@@ -15,8 +15,24 @@ simulation with a live pressure overlay.
 
 ![PneuGineer editor with an A+B+C+C-B-A- cylinder sequence circuit](docs/screenshot.png)
 
-This is an educational project focused on flow _logic_, not flow _calculations_ — pressure is
-modeled as a simple pressurized/not-pressurized graph, not real fluid dynamics.
+The simulation calculates **pressures and flows**, not just which lines have air: lines and
+cylinder chambers fill and empty through each component's flow rating (ISO 6358), and cylinders
+move by the balance of pressure, load, moving mass and friction. Throttles, loads and supply
+pressure therefore affect speeds, timing and air consumption. A simpler **logic** model, where a
+line either has air or not, can be chosen in **Settings**. How the model works, and what it
+leaves out, is described in [docs/flow-simulation.md](docs/flow-simulation.md).
+
+## What it is for
+
+PneuGineer is made primarily for **learning and teaching** pneumatics and electro-pneumatics. It
+isn't limited to that: the [MIT licence](LICENSE) allows any use, including professional and
+commercial use in industry - for example to sketch a circuit, try out a sequence or explain how
+a machine works.
+
+Keep in mind that the model is simplified and aims for believable behaviour, not data-sheet
+accuracy. Real components and installations can differ considerably, so the results don't replace
+proper dimensioning, verification or safety assessment by a qualified person. The software comes
+without warranty.
 
 ## Components
 
