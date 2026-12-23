@@ -6,7 +6,7 @@
  */
 
 /** Bump when the terms' substance changes, so everyone is asked to agree to the new ones. */
-export const TERMS_VERSION = '1';
+export const TERMS_VERSION = '2';
 const STORAGE_KEY = 'pneugineer.termsAccepted';
 
 interface TermsSection {
@@ -36,23 +36,25 @@ export const TERMS_SECTIONS: TermsSection[] = [
   {
     heading: 'Agreement',
     paragraphs: [
-      'PneuGineer is free software for learning and teaching pneumatics and ' +
+      'PneuGineer is free software, made primarily for learning and teaching pneumatics and ' +
         'electro-pneumatics. By using it you agree to these terms. If you do not agree, do not ' +
         'use the software - close this page.',
     ],
   },
   {
-    heading: '1. For education only',
+    heading: '1. Primarily for education',
     paragraphs: [
+      'The software is made primarily for education. Other use, including professional and ' +
+        'commercial use in industry, is allowed, at your own risk and on these terms.',
       'The simulation is a simplified model. Switching, timing, pressures, flows, forces and ' +
         'air consumption shown by the software are approximations and can differ considerably ' +
         'from real components and installations.',
-      'The software is not a design, dimensioning, verification or safety tool. Do not rely ' +
-        'on it, or on drawings made with it, as the basis for designing, building, ' +
-        'commissioning, modifying, maintaining or troubleshooting real machinery or ' +
-        'installations. Compressed air, moving machinery and electrical equipment can cause ' +
-        'serious injury and damage: real circuits must be designed, checked and installed by ' +
-        'qualified persons in accordance with the applicable laws, standards (for example ' +
+      'The software does not replace proper dimensioning, verification or safety assessment. ' +
+        'Do not rely on its results, or on drawings made with it, alone when designing, ' +
+        'building, commissioning, modifying, maintaining or troubleshooting real machinery or ' +
+        'installations: have them checked independently first. Compressed air, moving ' +
+        'machinery and electrical equipment can cause serious injury and damage: real ' +
+        'circuits must be designed, checked and installed by qualified persons in accordance with the applicable laws, standards (for example ' +
         'ISO 4414 and EN ISO 13849) and the manufacturers’ instructions.',
     ],
   },
