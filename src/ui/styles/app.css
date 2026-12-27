@@ -3434,3 +3434,406 @@ body.themeDark .workspace textarea {
   background: #fff;
   cursor: pointer;
 }
+
+/* ---------- Component guide (ui/componentGuide.ts) ---------- */
+
+#libraryHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+#libraryHeading .iconBtnCaption {
+  display: none;
+}
+
+.inspectorAboutBtn {
+  margin: 0 0 12px;
+}
+
+/* Above the panels, below menus and dialogs. */
+.guideWindow {
+  position: fixed;
+  z-index: 980;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  font-size: 14px;
+  line-height: 1.55;
+  outline: none;
+  container-type: inline-size;
+}
+
+.guideHeader {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 10px 8px 18px;
+  border-bottom: 1px solid var(--line-soft);
+  cursor: move;
+  user-select: none;
+  touch-action: none;
+}
+
+.guideHeader h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+}
+
+.guideHeaderBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.guideHeaderBtn:hover {
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.guideHeaderBtn svg {
+  width: 17px;
+  height: 17px;
+}
+
+.guideBody {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.guideList {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 230px;
+  min-height: 0;
+  padding: 10px;
+  background: var(--bg);
+  border-right: 1px solid var(--line-soft);
+}
+
+.guideListItems {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.guideListCategory {
+  margin: 12px 8px 3px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.guideListItem {
+  display: block;
+  width: 100%;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.guideListItem:hover {
+  background: var(--panel);
+}
+
+.guideListItem[aria-current] {
+  background: #e3edff;
+  color: #0a5fd0;
+  font-weight: 600;
+}
+
+.guideListEmpty {
+  margin: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.guidePage {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: 18px 24px 24px;
+  outline: none;
+}
+
+.guidePage h2 {
+  margin: 0 0 8px;
+  font-size: 21px;
+}
+
+.guidePage h3 {
+  margin: 24px 0 6px;
+  font-size: 15px;
+}
+
+.guidePage p {
+  max-width: 72ch;
+  margin: 0 0 8px;
+}
+
+.guidePage ul {
+  max-width: 72ch;
+  margin: 0 0 8px;
+  padding-left: 20px;
+}
+
+.guidePage li {
+  margin: 3px 0;
+}
+
+.guideFigures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 14px 0 4px;
+}
+
+.guideFigures figure {
+  display: flex;
+  flex: 1 1 260px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 12px;
+  background: var(--bg);
+  border-radius: 8px;
+}
+
+.guideFigures figcaption {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.guidePicture {
+  display: block;
+  width: 100%;
+  max-height: 190px;
+  pointer-events: none;
+}
+
+.guideTable {
+  width: 100%;
+  margin: 0 0 10px;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.guideTable th,
+.guideTable td {
+  padding: 5px 14px 5px 0;
+  border-bottom: 1px solid var(--line-soft);
+  text-align: left;
+  vertical-align: top;
+}
+
+.guideTable th {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.guideCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+  margin: 8px 0 10px;
+}
+
+.guideCard {
+  padding: 12px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+}
+
+.guideCard--current {
+  border-color: var(--port);
+  box-shadow: 0 0 0 1px var(--port);
+}
+
+.guideCard .guidePicture {
+  height: 92px;
+  margin: 0 auto 8px;
+}
+
+.guideCardTitle {
+  display: block;
+}
+
+.guideTag {
+  font-size: 12px;
+  font-weight: 600;
+  color: #0a5fd0;
+}
+
+.guideCard p {
+  margin: 2px 0 0;
+  font-size: 13px;
+}
+
+.guideMistake {
+  max-width: 76ch;
+  margin: 0 0 8px;
+  padding: 8px 12px;
+  background: #fff6e6;
+  border-radius: 8px;
+}
+
+.guideMistake p {
+  margin: 0;
+}
+
+.guideRelated {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.guideLink {
+  padding: 5px 11px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: #0a5fd0;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.guideLink:hover {
+  background: #f0f4ff;
+}
+
+.guideListItem:focus-visible,
+.guideLink:focus-visible,
+.guideHeaderBtn:focus-visible {
+  outline: 2px solid var(--port);
+  outline-offset: 1px;
+}
+
+.guideCredit {
+  padding: 7px 24px 8px 18px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+/* The window's edges and corners, dragged to resize it. */
+.guideResize {
+  position: absolute;
+  touch-action: none;
+}
+
+.guideResize--n,
+.guideResize--s {
+  left: 12px;
+  right: 12px;
+  height: 8px;
+  cursor: ns-resize;
+}
+
+.guideResize--e,
+.guideResize--w {
+  top: 12px;
+  bottom: 12px;
+  width: 8px;
+  cursor: ew-resize;
+}
+
+.guideResize--n,
+.guideResize--ne,
+.guideResize--nw {
+  top: -4px;
+}
+
+.guideResize--s,
+.guideResize--se,
+.guideResize--sw {
+  bottom: -4px;
+}
+
+.guideResize--e,
+.guideResize--ne,
+.guideResize--se {
+  right: -4px;
+}
+
+.guideResize--w,
+.guideResize--nw,
+.guideResize--sw {
+  left: -4px;
+}
+
+.guideResize--ne,
+.guideResize--nw,
+.guideResize--se,
+.guideResize--sw {
+  width: 16px;
+  height: 16px;
+}
+
+.guideResize--nw,
+.guideResize--se {
+  cursor: nwse-resize;
+}
+
+.guideResize--ne,
+.guideResize--sw {
+  cursor: nesw-resize;
+}
+
+/* A grip in the corner, so it shows that the window can be resized. */
+.guideResize--se {
+  right: 0;
+  bottom: 0;
+  width: 20px;
+  height: 20px;
+  background: linear-gradient(
+      135deg,
+      transparent 55%,
+      var(--faint) 55% 61%,
+      transparent 61% 73%,
+      var(--faint) 73% 79%,
+      transparent 79%
+    )
+    no-repeat center / 14px 14px;
+}
+
+/* Made narrow, or on a phone: the list above the page. */
+@container (max-width: 620px) {
+  .guideBody {
+    flex-direction: column;
+  }
+
+  .guideList {
+    flex: 0 0 34%;
+    border-right: none;
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .guidePage {
+    padding: 14px 16px 20px;
+  }
+}

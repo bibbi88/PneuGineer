@@ -35,6 +35,7 @@ export type IconName =
   | 'grid'
   | 'cutaway'
   | 'tips'
+  | 'info'
   | 'document'
   | 'settings'
   | 'alignLeft'
@@ -179,6 +180,11 @@ const ICONS: Record<IconName, Shape[]> = {
     ['path', { d: 'M9 14c-.2-1-.8-1.8-1.5-2.5A5.5 5.5 0 1 1 16.5 11.5c-.7.7-1.3 1.5-1.5 2.5' }],
     ['path', { d: 'M9 17h6' }],
     ['path', { d: 'M10 21h4' }],
+  ],
+  info: [
+    ['circle', { cx: 12, cy: 12, r: 9 }],
+    ['path', { d: 'M12 11v5.5' }],
+    ['path', { d: 'M12 7.5v.01' }],
   ],
   document: [
     ['path', { d: 'M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z' }],

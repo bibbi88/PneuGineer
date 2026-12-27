@@ -5,6 +5,8 @@ import { showContextMenu } from './contextMenu';
 import { redrawAllConnections, removeComponentAndConnections } from '../wires/connection';
 import { selectOnly, getSelectedComponents } from './selection';
 import { copySelection } from './clipboard';
+import { guideEntryForType } from '../guide';
+import { openComponentGuide } from '../ui/componentGuide';
 import { CYLINDER_SINGLE_TYPE } from '../components/cylinderSingle';
 import { CYLINDER_DOUBLE_TYPE } from '../components/cylinderDouble';
 
@@ -95,6 +97,9 @@ export function wireUpComponentContextMenu(comp: Component): void {
         onClick: () => copySelection(),
       },
       ...(comp.contextMenuItems?.() ?? []),
+      ...(guideEntryForType(comp.type)
+        ? [{ label: 'About this component…', onClick: () => openComponentGuide(comp.type) }]
+        : []),
       {
         label: selectionSize > 1 ? `Delete (${selectionSize})` : 'Delete',
         onClick: () => {

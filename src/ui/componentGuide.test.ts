@@ -1,0 +1,161 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { appState } from '../app/AppState';
+import { componentRegistry, createComponent } from '../components/registry';
+import { GUIDE_ENTRIES, guideEntry, guideEntryForType, searchGuide } from '../guide';
+import { withGuideComponent } from '../guide/symbolPicture';
+import { clearSelection, selectOnly } from '../interaction/selection';
+import { openComponentGuide } from './componentGuide';
+
+function guide(): HTMLElement | null {
+  return document.querySelector('.guideWindow');
+}
+function pageTitle(): string | null | undefined {
+  return guide()?.querySelector('.guidePage h2')?.textContent;
+}
+function markedCards(): Array<string | null | undefined> {
+  return [...document.querySelectorAll('.guideCard--current')].map(
+    (c) => c.querySelector('.guideCardTitle')?.textContent,
+  );
+}
+function closeGuide(): void {
+  document.querySelector<HTMLButtonElement>('.guideHeaderBtn[aria-label="Close"]')?.click();
+}
+function place(type: string) {
+  const layer = document.body.appendChild(document.createElement('div'));
+  const comp = createComponent(type, { compLayer: layer }, 0, 0);
+  appState.components.push(comp);
+  return comp;
+}
+
+describe('the guide’s contents', () => {
+  it('has a page for every component in the library', () => {
+    for (const [key, entry] of componentRegistry) {
+      if (!entry.placeable) continue;
+      const type = withGuideComponent({ type: key }, 'symbol', (c) => c.type);
+      expect(guideEntryForType(type), key).toBeDefined();
+    }
+  });
+
+  it('has unique ids, one page per type, and working links', () => {
+    const ids = GUIDE_ENTRIES.map((e) => e.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const types = GUIDE_ENTRIES.flatMap((e) => e.types);
+    expect(new Set(types).size).toBe(types.length);
+    for (const e of GUIDE_ENTRIES) {
+      for (const id of e.related ?? []) expect(guideEntry(id), `${e.id} → ${id}`).toBeDefined();
+    }
+  });
+
+  it('draws its pictures with settings the components really have', () => {
+    for (const e of GUIDE_ENTRIES) {
+      for (const s of e.sections) {
+        const seen = new Set<string>();
+        for (const v of s.variants ?? []) {
+          if (!v.symbol) continue;
+          const { type, state } = v.symbol;
+          const snap = withGuideComponent(v.symbol, 'symbol', (c) => c.snapshot());
+          for (const [k, value] of Object.entries(state ?? {})) {
+            // An ordinary roller is the one setting left out when it has its default.
+            if (type === 'limitValve32' && value === 'roller') continue;
+            // An electric button has no signal name; the pictures share one with the contact.
+            if (type === 'elecPushButton' && k === 'key') continue;
+            expect(snap[k], `${e.id} / ${v.title} / ${k}`).toEqual(value);
+          }
+          if (s.compare) {
+            seen.add(JSON.stringify([type, ...s.compare.map((k) => snap[k] ?? null)]));
+          }
+        }
+        if (s.compare) expect(seen.size, `${e.id} / ${s.heading}`).toBe(s.variants?.length);
+      }
+    }
+  });
+
+  it('is found by name first, then by what the text mentions', () => {
+    expect(searchGuide('shuttle')[0]?.id).toBe('or');
+    expect(searchGuide('memory valve')[0]?.id).toBe('valve52');
+    expect(searchGuide('METER-OUT').map((e) => e.id)).toContain('oneway');
+    expect(searchGuide('zzz')).toEqual([]);
+  });
+});
+
+describe('the guide’s window', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    appState.components.length = 0;
+    clearSelection();
+  });
+  afterEach(() => {
+    closeGuide();
+    document.body.replaceChildren();
+  });
+
+  it('opens at the component asked for, and only once', () => {
+    openComponentGuide('orValve');
+    expect(pageTitle()).toBe('OR valve');
+    openComponentGuide('andValve');
+    expect(document.querySelectorAll('.guideWindow')).toHaveLength(1);
+    expect(pageTitle()).toBe('AND valve');
+    expect(guide()?.textContent).toContain('Claude');
+  });
+
+  it('shows every page', () => {
+    openComponentGuide();
+    for (const e of GUIDE_ENTRIES) {
+      const item = [...document.querySelectorAll<HTMLButtonElement>('.guideListItem')].find(
+        (b) => b.textContent === e.title,
+      );
+      item?.click();
+      expect(pageTitle()).toBe(e.title);
+    }
+  });
+
+  it('leaves nothing of its pictures in the circuit or the page', () => {
+    openComponentGuide('valve52');
+    closeGuide();
+    expect(appState.components).toHaveLength(0);
+    expect(document.querySelectorAll('.comp')).toHaveLength(0);
+  });
+
+  it('marks the alternative the selected component has, and follows it', () => {
+    const valve = place('timeDelayValve');
+    selectOnly(valve.id);
+    openComponentGuide();
+    expect(markedCards()).toEqual(['On-delay, normally closed']);
+    valve.restore({ ...valve.snapshot(), offDelay: true });
+    appState.markDirty();
+    expect(markedCards()).toEqual(['Off-delay, normally closed']);
+    clearSelection();
+    expect(markedCards()).toEqual([]);
+  });
+
+  it('knows a fixed 5/2 type as the settings it amounts to', () => {
+    const valve = place('valve52Mono');
+    selectOnly(valve.id);
+    openComponentGuide();
+    expect(markedCards()).toContain('Pilot and spring: monostable');
+    expect(markedCards()).toContain('Direct');
+  });
+
+  it('closes with Escape without the canvas seeing the key', () => {
+    let seen = 0;
+    const count = (): void => void seen++;
+    window.addEventListener('keydown', count);
+    openComponentGuide('orValve');
+    document
+      .querySelector('.guidePage')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    window.removeEventListener('keydown', count);
+    expect(guide()).toBeNull();
+    expect(seen).toBe(0);
+  });
+
+  it('opens again with the size it was given', () => {
+    localStorage.setItem(
+      'pneugineer.guideWindow',
+      JSON.stringify({ x: 20, y: 30, w: 500, h: 400 }),
+    );
+    openComponentGuide();
+    expect(guide()?.style.width).toBe('500px');
+    expect(guide()?.style.left).toBe('20px');
+  });
+});

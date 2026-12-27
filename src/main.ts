@@ -1,6 +1,8 @@
 import './ui/styles/app.css';
 import { initViewport } from './ui/viewport';
 import { renderComponentLibrary } from './ui/sidebar';
+import { openComponentGuide } from './ui/componentGuide';
+import { iconButton } from './ui/iconButton';
 import { placeableComponentsByCategory, type ComponentFactoryContext } from './components/registry';
 import { initLinking } from './interaction/linking';
 import { initMarquee } from './interaction/marquee';
@@ -136,10 +138,16 @@ renderComponentLibrary(
       label,
       keywords,
       onClick: () => addComponentAtViewCenter(type),
+      onAbout: () => openComponentGuide(type),
     })),
   })),
   initLibraryDrag(factoryCtx, viewport, workspaceEl),
 );
+
+// Reading about a component before placing it: the guide, from the library's heading.
+document
+  .getElementById('libraryHeading')
+  ?.appendChild(iconButton('info', 'Component guide', () => openComponentGuide()));
 
 const projectBar = renderTopbar(topbarEl, factoryCtx, viewport, connLayer, frameLayer, workspaceEl);
 // The library is an editing tool, so it greys out and stops responding while the simulation

@@ -9,6 +9,8 @@ import {
 } from '../components/cylinderLosses';
 import type { ProjectBarRefs } from './projectBar';
 import { openTipsDialog } from './tipsDialog';
+import { openComponentGuide } from './componentGuide';
+import { guideEntryForType } from '../guide';
 import { openTermsDialog } from './termsDialog';
 import { desktopBridge } from '../app/desktopBridge';
 import { MAX_PICTURE_WIDTH, MIN_PICTURE_WIDTH, PICTURE_TYPE } from '../components/picture';
@@ -1239,6 +1241,18 @@ function renderNameSection(
   container.appendChild(nameInput);
 }
 
+/** Opens the component guide at the page about this component. */
+function renderAboutButton(container: HTMLElement, comp: Component): void {
+  const entry = guideEntryForType(comp.type);
+  if (!entry) return;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'btn inspectorTipsBtn inspectorAboutBtn';
+  btn.append(createIcon('info'), document.createTextNode(`About: ${entry.title}`));
+  btn.addEventListener('click', () => openComponentGuide(comp.type));
+  container.appendChild(btn);
+}
+
 const PAGE_FRAME_OPTIONS: Array<{ value: PageFrameSize; label: string }> = [
   { value: 'none', label: 'None' },
   { value: 'a4', label: 'A4' },
@@ -1370,6 +1384,13 @@ function renderTipsSection(container: HTMLElement): void {
   }
   section.appendChild(tips);
 
+  const guideBtn = document.createElement('button');
+  guideBtn.className = 'btn inspectorTipsBtn';
+  guideBtn.type = 'button';
+  guideBtn.append(createIcon('info'), document.createTextNode('Component guide'));
+  guideBtn.addEventListener('click', () => openComponentGuide());
+  section.appendChild(guideBtn);
+
   const btn = document.createElement('button');
   btn.className = 'btn inspectorTipsBtn';
   btn.type = 'button';
@@ -1469,6 +1490,8 @@ export function renderInspector(container: HTMLElement, projectBar: ProjectBarRe
     }
     const comp = selected[0] as Component;
     const snap = comp.snapshot() as Record<string, unknown>;
+
+    renderAboutButton(container, comp);
 
     const showsNameSection = !NO_NAME_SECTION.has(comp.type);
     if (showsNameSection) renderNameSection(container, comp, snap);

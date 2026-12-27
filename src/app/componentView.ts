@@ -9,8 +9,25 @@ import { onRemoved } from './componentLifetime';
 
 export type ComponentView = 'symbol' | 'cutaway';
 
+/** Set while drawAs() runs. */
+let forced: ComponentView | null = null;
+
 export function getComponentView(): ComponentView {
-  return getSettings().componentView;
+  return forced ?? getSettings().componentView;
+}
+
+/** Runs `draw` with components created in it drawn as `view`, whatever the viewer's setting -
+ * for a throwaway component whose picture is taken (guide/symbolPicture.ts). */
+export function drawAs<T>(view: ComponentView, draw: () => T): T {
+  const before = forced;
+  // The setting as it is, not the forced one, is what a later change is compared with.
+  last ??= getComponentView();
+  forced = view;
+  try {
+    return draw();
+  } finally {
+    forced = before;
+  }
 }
 
 export function setComponentView(view: ComponentView): void {

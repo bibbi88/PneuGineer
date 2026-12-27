@@ -61,6 +61,8 @@ export interface SidebarItemSpec {
   /** Other names the filter matches, e.g. a common alternative name for the component. */
   keywords?: string[];
   onClick: () => void;
+  /** Right-click: the component guide's page about it. */
+  onAbout?: () => void;
 }
 
 export interface SidebarGroupSpec {
@@ -136,9 +138,10 @@ export function renderComponentLibrary(
       tile.type = 'button';
       tile.className = 'libTile';
       tile.id = `add-${item.type}`;
-      tile.title = item.keywords?.length
+      const names = item.keywords?.length
         ? `${item.label} (also: ${item.keywords.join(', ')})`
         : item.label;
+      tile.title = item.onAbout ? `${names}\nRight-click to read about it` : names;
       tile.appendChild(renderComponentIcon(item.type));
 
       const label = document.createElement('span');
@@ -150,6 +153,12 @@ export function renderComponentLibrary(
       // canvas places it exactly where dropped (see interaction/libraryDrag.ts).
       tile.addEventListener('click', item.onClick);
       if (drag) makeTileDraggable(tile, item.type, drag);
+      // Not with the left button still held: that right-click turns the component being dragged.
+      tile.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        if (e.buttons & 1 || tile.classList.contains('dragging')) return;
+        item.onAbout?.();
+      });
       grid.appendChild(tile);
       tiles.push({
         el: tile,

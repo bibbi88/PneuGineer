@@ -36,6 +36,11 @@ without warranty.
 
 ## Components
 
+Every component is explained in the built-in **component guide**: how it works, its ports, what its
+settings change and what usually goes wrong. Open it with the "i" beside Component Library, by
+right-clicking a component, or with About in the inspector. Its texts are written by Claude, an AI
+by Anthropic.
+
 - Pressure source, 5/2 valve, AND / OR valve, check valve, throttle valve
 - 3/2 limit valve, 3/2 push button, 3/2 air-piloted valve
 - Double-acting and single-acting (push/pull) cylinders

@@ -31,7 +31,7 @@ import {
 } from '../components/valve53Configurable';
 
 /** The fixed 5/3 types, and the configurable valve settings each amounts to. */
-function config53FromLegacy(
+export function config53FromLegacy(
   type: string,
   snap: Record<string, unknown>,
 ): Record<string, unknown> | null {
