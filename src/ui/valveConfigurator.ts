@@ -1,6 +1,6 @@
 import type { Component } from '../core/types';
 import { appState } from '../app/AppState';
-import { removeConnection } from '../wires/connection';
+import { redrawAllConnections, removeConnection } from '../wires/connection';
 import { swapComponentType } from '../interaction/valveActuatorSwap';
 import { listAllSensorLabels } from '../components/shared/sensorPositions';
 import { nextFreeSolenoidKeys } from '../components/solenoidValves';
@@ -101,13 +101,55 @@ function row(label: string, control: HTMLElement): HTMLElement {
 }
 
 /** Removes the wires on `ports` of `comp`. */
-function unwire(comp: Component, ports: string[]): void {
+export function unwire(comp: Component, ports: string[]): void {
   for (const conn of [...appState.connections]) {
     const onIt =
       (conn.from.id === comp.id && ports.includes(conn.from.port)) ||
       (conn.to.id === comp.id && ports.includes(conn.to.port));
     if (onIt) removeConnection(conn.id);
   }
+}
+
+/** Gives a 5/2 or 5/3 valve on the canvas the settings in `change`, as a valve of `nextCells`
+ * positions. One of the fixed types becomes the configurable valve in its place. Returns the
+ * valve that then stands there. */
+export function applyValveSettings(
+  comp: Component,
+  change: Record<string, unknown>,
+  nextCells: 2 | 3,
+): Component | null {
+  const snap = comp.snapshot();
+  const cfg = config53FromLegacy(comp.type, snap) ?? configFromLegacy(comp.type, snap);
+  const next: Record<string, unknown> = { ...cfg, ...change };
+  // A 5/3 is spring-centred on both ends already: a 5/2's return spring becomes an air pilot.
+  if (nextCells === 3 && next.right === 'spring') next.right = 'air';
+  // A newly chosen solenoid gets a coil name nobody else uses yet.
+  for (const [side, key] of [
+    ['left', 'key14'],
+    ['right', 'key12'],
+  ] as const) {
+    if (next[side] === 'solenoid' && !next[key]) next[key] = nextFreeSolenoidKeys(1)[0] ?? 'Y1';
+  }
+  const type = nextCells === 3 ? VALVE_53_CONFIGURABLE_TYPE : VALVE_52_CONFIGURABLE_TYPE;
+  const target = comp.type === type ? comp : swapComponentType(comp, type);
+  if (!target) return null;
+  unwire(target, missingPorts(next));
+  target.restore({ ...target.snapshot(), ...next });
+  // A port that only shows now (12, when the new valve started out with a spring there) had its
+  // tube drawn to nowhere.
+  redrawAllConnections();
+  appState.markDirty();
+  return target;
+}
+
+/** The ports a 5/2 or 5/3 valve with the settings `cfg` doesn't have: no pilot port at an end
+ * without an air pilot, no X without an external pilot. */
+export function missingPorts(cfg: Record<string, unknown>): string[] {
+  const gone: string[] = [];
+  if (cfg.left !== 'air') gone.push('14');
+  if (cfg.right !== 'air') gone.push('12');
+  if (readPilotSupply(cfg) !== 'external') gone.push('X');
+  return gone;
 }
 
 /**
@@ -129,27 +171,7 @@ export function renderValveConfigurator(container: HTMLElement, comp: Component)
   const pilot = readPilotSupply(cfg);
 
   function apply(change: Record<string, unknown>, nextCells: 2 | 3 = cells): void {
-    const next: Record<string, unknown> = { ...cfg, ...change };
-    // A 5/3 is spring-centred on both ends already: a 5/2's return spring becomes an air pilot.
-    if (nextCells === 3 && next.right === 'spring') next.right = 'air';
-    // A newly chosen solenoid gets a coil name nobody else uses yet.
-    for (const [side, key] of [
-      ['left', 'key14'],
-      ['right', 'key12'],
-    ] as const) {
-      if (next[side] === 'solenoid' && !next[key]) next[key] = nextFreeSolenoidKeys(1)[0] ?? 'Y1';
-    }
-    const type = nextCells === 3 ? VALVE_53_CONFIGURABLE_TYPE : VALVE_52_CONFIGURABLE_TYPE;
-    const target = comp.type === type ? comp : swapComponentType(comp, type);
-    if (!target) return;
-    // An end with no air pilot has no pilot port, nor a valve without an external pilot port X.
-    const gone: string[] = [];
-    if (next.left !== 'air') gone.push('14');
-    if (next.right !== 'air') gone.push('12');
-    if (readPilotSupply(next) !== 'external') gone.push('X');
-    unwire(target, gone);
-    target.restore({ ...target.snapshot(), ...next });
-    appState.markDirty();
+    applyValveSettings(comp, change, nextCells);
   }
 
   const heading = document.createElement('div');

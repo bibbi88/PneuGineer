@@ -1249,7 +1249,7 @@ function renderAboutButton(container: HTMLElement, comp: Component): void {
   btn.type = 'button';
   btn.className = 'btn inspectorTipsBtn inspectorAboutBtn';
   btn.append(createIcon('info'), document.createTextNode(`About: ${entry.title}`));
-  btn.addEventListener('click', () => openComponentGuide(comp.type));
+  btn.addEventListener('click', () => openComponentGuide(comp));
   container.appendChild(btn);
 }
 

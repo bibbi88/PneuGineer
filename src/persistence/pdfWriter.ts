@@ -31,7 +31,7 @@ function pdfString(text: string): string {
   return `(${ascii})`;
 }
 
-function num(n: number): string {
+export function num(n: number): string {
   return Number(n.toFixed(3)).toString();
 }
 
@@ -39,9 +39,49 @@ export function buildPdf(page: PdfPage, image: PdfImage): Uint8Array {
   return buildPdfPages([{ page, image }]);
 }
 
+/** An image as a PDF object. */
+export function imageObject(image: PdfImage): Array<string | Uint8Array> {
+  return [
+    `<< /Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} ` +
+      '/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode ' +
+      `/Length ${image.deflated.length} >>\nstream\n`,
+    image.deflated,
+    '\nendstream',
+  ];
+}
+
 /** A PDF of several pages, one image each - "export all sheets". The document's title is the
  * first page's. */
 export function buildPdfPages(pages: Array<{ page: PdfPage; image: PdfImage }>): Uint8Array {
+  // Objects: 1 catalog, 2 page tree, 3 info, then three per page (page, content, image).
+  const pageId = (i: number): number => 4 + i * 3;
+  return writePdf(
+    pages.map((_, i) => pageId(i)),
+    pages[0]?.page.title ?? '',
+    pages.flatMap(({ page, image }, i) => {
+      const id = pageId(i);
+      // PDF's own origin is the bottom-left corner.
+      const { x, y, w, h } = page.imageRect;
+      const content = `q ${num(w)} 0 0 ${num(h)} ${num(x)} ${num(page.height - y - h)} cm /Im0 Do Q`;
+      return [
+        [
+          `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(page.width)} ${num(page.height)}] ` +
+            `/Resources << /XObject << /Im0 ${id + 2} 0 R >> >> /Contents ${id + 1} 0 R >>`,
+        ],
+        [`<< /Length ${content.length} >>\nstream\n${content}\nendstream`],
+        imageObject(image),
+      ];
+    }),
+  );
+}
+
+/** The file itself: catalog, page tree and info as objects 1 to 3, then `objects` from number 4
+ * on - whose pages are `pageIds` - and the cross-reference table. */
+export function writePdf(
+  pageIds: number[],
+  title: string,
+  objects: Array<Array<string | Uint8Array>>,
+): Uint8Array {
   const encoder = new TextEncoder();
   const chunks: Uint8Array[] = [];
   let length = 0;
@@ -52,47 +92,22 @@ export function buildPdfPages(pages: Array<{ page: PdfPage; image: PdfImage }>):
     chunks.push(bytes);
     length += bytes.length;
   };
-  const object = (id: number, body: () => void): void => {
-    offsets[id] = length;
-    write(`${id} 0 obj\n`);
-    body();
-    write('\nendobj\n');
-  };
 
-  // Objects: 1 catalog, 2 page tree, 3 info, then three per page (page, content, image).
-  const pageId = (i: number): number => 4 + i * 3;
   write('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n');
-  object(1, () => write('<< /Type /Catalog /Pages 2 0 R >>'));
-  object(2, () =>
-    write(
-      `<< /Type /Pages /Kids [${pages.map((_, i) => `${pageId(i)} 0 R`).join(' ')}] ` +
-        `/Count ${pages.length} >>`,
-    ),
-  );
-  object(3, () =>
-    write(`<< /Title ${pdfString(pages[0]?.page.title ?? '')} /Producer (PneuGineer) >>`),
-  );
-  pages.forEach(({ page, image }, i) => {
-    const id = pageId(i);
-    // PDF's own origin is the bottom-left corner.
-    const { x, y, w, h } = page.imageRect;
-    const content = `q ${num(w)} 0 0 ${num(h)} ${num(x)} ${num(page.height - y - h)} cm /Im0 Do Q`;
-    object(id, () =>
-      write(
-        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(page.width)} ${num(page.height)}] ` +
-          `/Resources << /XObject << /Im0 ${id + 2} 0 R >> >> /Contents ${id + 1} 0 R >>`,
-      ),
-    );
-    object(id + 1, () => write(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`));
-    object(id + 2, () => {
-      write(
-        `<< /Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} ` +
-          '/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /FlateDecode ' +
-          `/Length ${image.deflated.length} >>\nstream\n`,
-      );
-      write(image.deflated);
-      write('\nendstream');
-    });
+  const all: Array<Array<string | Uint8Array>> = [
+    ['<< /Type /Catalog /Pages 2 0 R >>'],
+    [
+      `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] ` +
+        `/Count ${pageIds.length} >>`,
+    ],
+    [`<< /Title ${pdfString(title)} /Producer (PneuGineer) >>`],
+    ...objects,
+  ];
+  all.forEach((parts, i) => {
+    offsets[i + 1] = length;
+    write(`${i + 1} 0 obj\n`);
+    parts.forEach(write);
+    write('\nendobj\n');
   });
 
   const xrefAt = length;

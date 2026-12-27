@@ -353,6 +353,36 @@ async function deflate(data: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 
+/** `canvas`'s pixels as a PDF image. */
+async function canvasImage(
+  canvas: HTMLCanvasElement,
+  context: CanvasRenderingContext2D,
+): Promise<PdfImage> {
+  const rgba = context.getImageData(0, 0, canvas.width, canvas.height).data;
+  const rgb = new Uint8Array(canvas.width * canvas.height * 3);
+  for (let i = 0, j = 0; i < rgba.length; i += 4, j += 3) {
+    rgb[j] = rgba[i] ?? 255;
+    rgb[j + 1] = rgba[i + 1] ?? 255;
+    rgb[j + 2] = rgba[i + 2] ?? 255;
+  }
+  return { width: canvas.width, height: canvas.height, deflated: await deflate(rgb) };
+}
+
+/** A standalone svg as a PDF image, `scale` pixels to its own px, on white. */
+export async function svgImage(svg: SVGSVGElement, scale: number): Promise<PdfImage | null> {
+  const drawn = await renderToCanvas(svg, scale);
+  if (!drawn) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = drawn.width;
+  canvas.height = drawn.height;
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  context.fillStyle = '#fff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(drawn, 0, 0);
+  return canvasImage(canvas, context);
+}
+
 /** One PDF page: the circuit on the canvas now, cropped to `region`, fitted on `paper` inside a
  * 10 mm margin. Null if it couldn't be drawn. */
 export async function renderPdfPage(
@@ -374,16 +404,9 @@ export async function renderPdfPage(
   const context = canvas?.getContext('2d');
   if (!canvas || !context) return null;
 
-  const rgba = context.getImageData(0, 0, canvas.width, canvas.height).data;
-  const rgb = new Uint8Array(canvas.width * canvas.height * 3);
-  for (let i = 0, j = 0; i < rgba.length; i += 4, j += 3) {
-    rgb[j] = rgba[i] ?? 255;
-    rgb[j + 1] = rgba[i + 1] ?? 255;
-    rgb[j + 2] = rgba[i + 2] ?? 255;
-  }
   return {
     page: { ...page, title },
-    image: { width: canvas.width, height: canvas.height, deflated: await deflate(rgb) },
+    image: await canvasImage(canvas, context),
     shrunk,
   };
 }

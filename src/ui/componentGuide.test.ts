@@ -221,3 +221,104 @@ describe('the guide’s window', () => {
     expect(guide()?.style.left).toBe('20px');
   });
 });
+
+describe('the valve set-up', () => {
+  const setup = (): HTMLElement | null => document.querySelector('.guideSetup');
+  const button = (label: string): HTMLButtonElement | undefined =>
+    [...document.querySelectorAll<HTMLButtonElement>('.guideWindow button')].find(
+      (b) => b.textContent === label,
+    );
+  function choose(key: string, value: string): void {
+    const select = document.querySelector<HTMLSelectElement>(`select[data-key="${key}"]`);
+    if (!select) throw new Error(`no field ${key}`);
+    select.value = value;
+    expect(select.value).toBe(value);
+    select.dispatchEvent(new Event('change'));
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    appState.components.length = 0;
+    appState.connections.length = 0;
+    clearSelection();
+  });
+  afterEach(() => {
+    closeGuide();
+    button('Don’t apply')?.click();
+    document.body.replaceChildren();
+    appState.components.length = 0;
+  });
+
+  it('tells about the valve that is chosen, and touches nothing when it isn’t linked', () => {
+    openComponentGuide('valve52');
+    expect(setup()?.textContent).toContain('Nothing on the canvas changes');
+    choose('left', 'solenoid');
+    choose('right', 'spring');
+    expect(setup()?.querySelector('.guideSetupTitle')?.textContent).toBe(
+      '5/2 valve with solenoid and spring return',
+    );
+    closeGuide();
+    expect(guide()).toBeNull();
+  });
+
+  it('starts from the component it was opened from, and applies on request', () => {
+    const valve = place('valve52Cfg');
+    valve.restore({ ...valve.snapshot(), left: 'button', right: 'spring' });
+    openComponentGuide(valve);
+    expect(setup()?.textContent).toContain('Linked to');
+    expect(setup()?.textContent).toContain('push button and spring return');
+    choose('pilotSupply', 'internal');
+    expect(valve.snapshot().pilotSupply).toBe('none');
+    [...document.querySelectorAll<HTMLButtonElement>('.guideLink--primary')][0]?.click();
+    expect(valve.snapshot()).toMatchObject({ left: 'button', pilotSupply: 'internal' });
+    closeGuide();
+    expect(guide()).toBeNull();
+  });
+
+  it('asks on closing with changes, and does as answered', () => {
+    const valve = place('timeDelayValve');
+    openComponentGuide(valve);
+    choose('delaySec', '5');
+    closeGuide();
+    const prompt = document.querySelector('.guidePrompt');
+    expect(prompt?.textContent).toContain('Time');
+    button('Keep reading')?.click();
+    expect(guide()).not.toBeNull();
+    closeGuide();
+    button('Apply')?.click();
+    expect(guide()).toBeNull();
+    expect(valve.snapshot().delaySec).toBe(5);
+
+    openComponentGuide(valve);
+    choose('delaySec', '1');
+    closeGuide();
+    button('Don’t apply')?.click();
+    expect(guide()).toBeNull();
+    expect(valve.snapshot().delaySec).toBe(5);
+  });
+
+  it('asks before it turns to another component', () => {
+    const valve = place('valve52Cfg');
+    const other = place('orValve');
+    openComponentGuide(valve);
+    choose('silencer3', 'none');
+    openComponentGuide(other);
+    expect(pageTitle()).toBe('5/2 valve');
+    button('Apply')?.click();
+    expect(valve.snapshot().silencer3).toBe('none');
+    expect(pageTitle()).toBe('OR valve');
+  });
+
+  it('follows changes on the canvas and keeps its own', () => {
+    const valve = place('valve52Cfg');
+    openComponentGuide(valve);
+    choose('pilotSupply', 'external');
+    valve.restore({ ...valve.snapshot(), left: 'roller', sensor14: 'A0' });
+    appState.markDirty();
+    expect(setup()?.textContent).toContain('roller and spring return, external pilot');
+    appState.removeComponent(valve.id);
+    expect(setup()?.textContent).toContain('Nothing on the canvas changes');
+    closeGuide();
+    expect(guide()).toBeNull();
+  });
+});

@@ -1,3 +1,6 @@
+import { renderTable } from './componentGuide';
+import { createFloatingWindow, el } from './floatingWindow';
+
 interface TipSection {
   heading: string;
   tips: string[];
@@ -73,6 +76,10 @@ const TIP_SECTIONS: TipSection[] = [
         'examples and questions. Open it with the "i" beside Component Library, by ' +
         'right-clicking a component there or on the canvas, or with About in the inspector. The ' +
         'window can be moved and resized, and the canvas works while it is open.',
+      'On a valve’s page in the component guide you can set up the valve and read about exactly ' +
+        'that one. Opened from a valve on the canvas (About), the set-up is linked to it: Apply ' +
+        'changes the valve, and closing the guide asks if you haven’t. PDF saves the page as it ' +
+        'is shown.',
       'Right-click a component for Rotate, Copy, and Delete.',
       'Right-click a port to add a pressure source to it, or an exhaust or silencer on an ' +
         'exhaust port (right-click the symbol itself to change it again).',
@@ -163,53 +170,133 @@ const TIP_SECTIONS: TipSection[] = [
   },
 ];
 
+/** The keys and mouse moves, as [what to press, what it does]. */
+const SHORTCUTS: Array<[heading: string, rows: Array<[string, string]>]> = [
+  [
+    'Editing',
+    [
+      ['R', 'Turn a quarter clockwise, also while dragging'],
+      ['Shift + R', 'Turn a quarter counter-clockwise'],
+      ['Arrow keys', 'Nudge the selection'],
+      ['Shift + arrow keys', 'Nudge a full grid step'],
+      ['Delete or Backspace', 'Remove the selection'],
+      ['Ctrl + C, Ctrl + V', 'Copy and paste'],
+      ['Ctrl + Z', 'Undo'],
+      ['Ctrl + R', 'Redo'],
+      ['Escape', 'Cancel the wire being drawn, or clear the selection'],
+    ],
+  ],
+  [
+    'Files',
+    [
+      ['Ctrl + S', 'Save'],
+      ['Ctrl + Shift + S', 'Save as'],
+      ['Ctrl + O', 'Open'],
+    ],
+  ],
+  [
+    'Mouse',
+    [
+      ['Scroll', 'Zoom'],
+      ['Middle-drag, or Alt + drag', 'Pan'],
+      ['Drag on empty canvas', 'Select what is inside; hold Shift to add to the selection'],
+      ['Right-click', 'Menu for a component, port, line or the canvas'],
+      ['Hold on a button during a run', 'Press it; Ctrl + click keeps it pressed'],
+    ],
+  ],
+];
+const SHORTCUTS_TITLE = 'Keyboard and mouse';
+
+let open: { focus(): void } | null = null;
+
+/** Opens the tips and shortcuts in a window beside the canvas, or brings back the one open. */
 export function openTipsDialog(): void {
-  const backdrop = document.createElement('div');
-  backdrop.className = 'modalBackdrop';
-  backdrop.addEventListener('click', (e) => {
-    if (e.target === backdrop) close();
+  if (open) {
+    open.focus();
+    return;
+  }
+  let current = SHORTCUTS_TITLE;
+
+  const search = el('input', 'libFilter');
+  search.type = 'search';
+  search.placeholder = 'Search the tips…';
+  search.setAttribute('aria-label', 'Search the tips');
+  const list = el('div', 'guideListItems');
+  const nav = el('nav', 'guideList', search, list);
+  nav.setAttribute('aria-label', 'Subjects');
+  const page = el('article', 'guidePage guideTips');
+  page.tabIndex = 0;
+
+  const { win } = createFloatingWindow({
+    title: 'Tips & shortcuts',
+    storageKey: 'pneugineer.tipsWindow',
+    width: 820,
+    height: 600,
+    onClosed: () => {
+      open = null;
+    },
   });
+  win.append(el('div', 'guideBody', nav, page));
 
-  const dialog = document.createElement('div');
-  dialog.className = 'exportDialog tipsDialog';
-  backdrop.appendChild(dialog);
+  function shortcuts(matches: (text: string) => boolean): HTMLElement[] {
+    return SHORTCUTS.flatMap(([heading, rows]) => {
+      const found = rows.filter((r) => matches(r.join(' ')));
+      if (found.length === 0) return [];
+      return [el('section', '', el('h3', '', heading), renderTable(['Press', 'To'], found))];
+    });
+  }
+  function tips(section: TipSection, matches: (text: string) => boolean): HTMLElement | null {
+    const found = section.tips.filter(matches);
+    if (found.length === 0) return null;
+    return el('ul', 'tipsList', ...found.map((tip) => el('li', '', tip)));
+  }
 
-  const header = document.createElement('div');
-  header.className = 'exportDialogHeader';
-  const title = document.createElement('h2');
-  title.textContent = 'Tips';
-  const closeBtn = document.createElement('button');
-  closeBtn.className = 'exportDialogClose';
-  closeBtn.textContent = '✕';
-  closeBtn.setAttribute('aria-label', 'Close');
-  closeBtn.addEventListener('click', () => close());
-  header.append(title, closeBtn);
-  dialog.appendChild(header);
-
-  for (const section of TIP_SECTIONS) {
-    const heading = document.createElement('div');
-    heading.className = 'inspectorSectionHeading';
-    heading.textContent = section.heading;
-    dialog.appendChild(heading);
-
-    const list = document.createElement('ul');
-    list.className = 'tipsList';
-    for (const tip of section.tips) {
-      const item = document.createElement('li');
-      item.textContent = tip;
-      list.appendChild(item);
+  /** The chosen subject - or, while searching, every tip with all the words in it. */
+  function render(): void {
+    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+    const all = (): boolean => true;
+    const parts: HTMLElement[] = [];
+    if (words.length > 0) {
+      const matches = (text: string): boolean => {
+        const plain = text.toLowerCase();
+        // "ctrl+z" is found however it is spaced.
+        const tight = plain.replaceAll(' + ', '+');
+        return words.every((w) => plain.includes(w) || tight.includes(w));
+      };
+      const keys = shortcuts(matches);
+      if (keys.length > 0) parts.push(el('h2', '', SHORTCUTS_TITLE), ...keys);
+      for (const section of TIP_SECTIONS) {
+        const found = tips(section, matches);
+        if (found) parts.push(el('h2', '', section.heading), found);
+      }
+      if (parts.length === 0) parts.push(el('p', '', 'Nothing found.'));
+    } else {
+      parts.push(el('h2', '', current));
+      const section = TIP_SECTIONS.find((s) => s.heading === current);
+      const found = section ? tips(section, all) : null;
+      parts.push(...(found ? [found] : shortcuts(all)));
     }
-    dialog.appendChild(list);
+    page.replaceChildren(...parts);
+    page.scrollTop = 0;
+
+    list.replaceChildren(
+      ...[SHORTCUTS_TITLE, ...TIP_SECTIONS.map((s) => s.heading)].map((heading) => {
+        const btn = el('button', 'guideListItem', heading);
+        btn.type = 'button';
+        if (words.length === 0 && heading === current) btn.setAttribute('aria-current', 'page');
+        btn.addEventListener('click', () => {
+          current = heading;
+          search.value = '';
+          render();
+          page.focus();
+        });
+        return btn;
+      }),
+    );
   }
 
-  function close(): void {
-    backdrop.remove();
-    window.removeEventListener('keydown', onKeydown);
-  }
-  function onKeydown(e: KeyboardEvent): void {
-    if (e.key === 'Escape') close();
-  }
-  window.addEventListener('keydown', onKeydown);
-
-  document.body.appendChild(backdrop);
+  search.addEventListener('input', render);
+  render();
+  open = { focus: () => page.focus() };
+  open.focus();
 }

@@ -70,7 +70,7 @@ function recordRegion(): WorldBounds {
 }
 
 /** The app's own stylesheet, as text - what a frame is styled with. */
-function appCss(): string {
+export function appCss(): string {
   const parts: string[] = [];
   for (const sheet of Array.from(document.styleSheets)) {
     try {

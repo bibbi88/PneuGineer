@@ -75,11 +75,13 @@ class AppState {
    * subscribers (autosave, history) rather than one notification per mutation.
    */
   runSuppressed(fn: () => void): void {
+    // Within another one, the outermost gives the notification.
+    const outer = this.suppressed;
     this.suppressed = true;
     try {
       fn();
     } finally {
-      this.suppressed = false;
+      this.suppressed = outer;
     }
     this.notifyChange();
   }

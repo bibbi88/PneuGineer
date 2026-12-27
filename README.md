@@ -39,8 +39,10 @@ without warranty.
 Every component is explained in the built-in **component guide**: how it works, its ports, what its
 settings change and what usually goes wrong. **In depth** turns each page into study material, with
 background, worked examples and questions. Open it with the "i" beside Component Library, by
-right-clicking a component, or with About in the inspector. Its texts are written by Claude, an AI
-by Anthropic.
+right-clicking a component, or with About in the inspector. On a valve's page you
+can **set up the valve** and read about exactly that one; opened from a valve on the canvas, the
+set-up can be applied to it. Any page can be saved as a **PDF**. The texts are written by Claude, an
+AI by Anthropic.
 
 - Pressure source, 5/2 valve, AND / OR valve, check valve, throttle valve
 - 3/2 limit valve, 3/2 push button, 3/2 air-piloted valve

@@ -3,6 +3,9 @@
  * with **double asterisks**; everything else is plain text.
  */
 
+/** How much of a page is shown. */
+export type GuideDepth = 'intro' | 'deep';
+
 /** A component drawn for the guide: its type, and the settings it is drawn with. */
 export interface GuideSymbol {
   type: string;

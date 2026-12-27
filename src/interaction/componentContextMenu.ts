@@ -98,7 +98,7 @@ export function wireUpComponentContextMenu(comp: Component): void {
       },
       ...(comp.contextMenuItems?.() ?? []),
       ...(guideEntryForType(comp.type)
-        ? [{ label: 'About this component…', onClick: () => openComponentGuide(comp.type) }]
+        ? [{ label: 'About this component…', onClick: () => openComponentGuide(comp) }]
         : []),
       {
         label: selectionSize > 1 ? `Delete (${selectionSize})` : 'Delete',

@@ -1,41 +1,55 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { openTipsDialog } from './tipsDialog';
 
+const win = (): HTMLElement | null => document.querySelector('.guideWindow');
+const items = (): HTMLButtonElement[] => [
+  ...document.querySelectorAll<HTMLButtonElement>('.guideListItem'),
+];
+function search(text: string): void {
+  const field = document.querySelector<HTMLInputElement>('.libFilter');
+  if (!field) throw new Error('no search field');
+  field.value = text;
+  field.dispatchEvent(new Event('input'));
+}
+
 describe('openTipsDialog', () => {
   afterEach(() => {
+    document.querySelector<HTMLButtonElement>('.guideHeaderBtn[aria-label="Close"]')?.click();
     document.body.replaceChildren();
+    localStorage.clear();
   });
 
-  it('renders every tip section with at least one tip each', () => {
+  it('starts with the shortcuts, and shows every subject', () => {
     openTipsDialog();
-
-    const headings = document.querySelectorAll('.inspectorSectionHeading');
-    expect(headings.length).toBeGreaterThan(0);
-    const lists = document.querySelectorAll('.tipsList');
-    expect(lists.length).toBe(headings.length);
-    for (const list of Array.from(lists)) {
-      expect(list.querySelectorAll('li').length).toBeGreaterThan(0);
+    expect(document.querySelectorAll('.guideTable').length).toBeGreaterThan(1);
+    const names = items().map((b) => b.textContent);
+    for (const name of names.slice(1)) {
+      items()
+        .find((b) => b.textContent === name)
+        ?.click();
+      expect(document.querySelector('.guidePage h2')?.textContent).toBe(name);
+      expect(document.querySelectorAll('.tipsList li').length).toBeGreaterThan(0);
     }
   });
 
-  it('closes on Escape', () => {
+  it('searches tips and shortcuts together', () => {
     openTipsDialog();
-    expect(document.querySelector('.modalBackdrop')).not.toBeNull();
-
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-
-    expect(document.querySelector('.modalBackdrop')).toBeNull();
+    search('ctrl+z');
+    expect(document.querySelector('.guidePage')?.textContent).toContain('Undo');
+    search('splice');
+    expect(document.querySelectorAll('.tipsList li')).toHaveLength(1);
+    search('zzz');
+    expect(document.querySelector('.guidePage')?.textContent).toBe('Nothing found.');
   });
 
-  it('closes when clicking the backdrop but not the dialog itself', () => {
+  it('leaves the canvas usable, opens once and closes with Escape', () => {
     openTipsDialog();
-    const backdrop = document.querySelector('.modalBackdrop') as HTMLElement;
-    const dialog = document.querySelector('.tipsDialog') as HTMLElement;
-
-    dialog.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    expect(document.querySelector('.modalBackdrop')).not.toBeNull();
-
-    backdrop.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    openTipsDialog();
+    expect(document.querySelectorAll('.guideWindow')).toHaveLength(1);
     expect(document.querySelector('.modalBackdrop')).toBeNull();
+    document
+      .querySelector('.guidePage')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(win()).toBeNull();
   });
 });

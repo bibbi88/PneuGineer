@@ -12,9 +12,13 @@ import {
   type GuideDepth,
   type GuideEntry,
   type GuideSection,
+  type GuideSymbol,
 } from '../guide';
 import { hasCutaway, symbolPicture, withGuideComponent } from '../guide/symbolPicture';
 import { getSelectedComponents, onSelectionChange } from '../interaction/selection';
+import { createFloatingWindow, el } from './floatingWindow';
+import { createGuideSetups } from './guideConfigurator';
+import { saveGuidePdf } from './guidePdf';
 import { createIcon } from './icons';
 import { config53FromLegacy } from './valveConfigurator';
 
@@ -22,66 +26,13 @@ import { config53FromLegacy } from './valveConfigurator';
  * The component guide: a window with every component in a list and a page about each - how it
  * works, its ports, its settings side by side, and what usually goes wrong (the texts are in
  * src/guide). A switch in its header chooses between an introduction and the in-depth text, which
- * adds background, worked examples and questions. It floats over the canvas without blocking it, so a circuit can be built or run
- * while reading; it can be moved, resized from any edge and made full size, and opens again where
- * it was. The alternative the selected component has is marked, and follows its settings.
+ * adds background, worked examples and questions. The alternative the selected component has is
+ * marked, and follows its settings. The valves' pages have a set-up to change, with the text for
+ * exactly that valve; opened from a valve on the canvas, the changes can be applied to it.
  */
 
 const STORAGE_KEY = 'pneugineer.guideWindow';
 const DEPTH_KEY = 'pneugineer.guideDepth';
-const MIN_W = 340;
-const MIN_H = 260;
-const DEFAULT_W = 1000;
-const DEFAULT_H = 760;
-/** Kept between the window and the edges of the browser window, px. */
-const MARGIN = 8;
-
-interface Rect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-function clampRect(r: Rect): Rect {
-  const maxW = Math.max(MIN_W, window.innerWidth - MARGIN * 2);
-  const maxH = Math.max(MIN_H, window.innerHeight - MARGIN * 2);
-  const w = Math.min(maxW, Math.max(MIN_W, r.w));
-  const h = Math.min(maxH, Math.max(MIN_H, r.h));
-  return {
-    w,
-    h,
-    x: Math.max(MARGIN, Math.min(r.x, window.innerWidth - w - MARGIN)),
-    y: Math.max(MARGIN, Math.min(r.y, window.innerHeight - h - MARGIN)),
-  };
-}
-
-function defaultRect(): Rect {
-  return clampRect({
-    w: DEFAULT_W,
-    h: DEFAULT_H,
-    x: (window.innerWidth - DEFAULT_W) / 2,
-    y: (window.innerHeight - DEFAULT_H) / 2,
-  });
-}
-
-function loadRect(): Rect {
-  try {
-    const r = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as Rect | null;
-    if (r && [r.x, r.y, r.w, r.h].every(Number.isFinite)) return clampRect(r);
-  } catch {
-    // Nothing usable stored: the default.
-  }
-  return defaultRect();
-}
-
-function storeRect(r: Rect): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(r));
-  } catch {
-    // Storage unavailable: the size still holds while the window is open.
-  }
-}
 
 function loadDepth(): GuideDepth {
   try {
@@ -99,25 +50,16 @@ function storeDepth(depth: GuideDepth): void {
   }
 }
 
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className = '',
-  ...children: Array<Node | string>
-): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  node.append(...children);
-  return node;
-}
-
 /** `text` with its **bold** parts as <b>. */
-function rich(text: string): Array<Node | string> {
+export function rich(text: string): Array<Node | string> {
   // A figure and its unit stay on one line.
   const kept = text.replace(
     /(\d) (?=(?:N|mm|cm|kg|bar|V|W|A|l|Nl|cm²|mm²|cm³|%)(?![\w²³]))/g,
     '$1\u00a0',
   );
-  return kept.split('**').map((part, i) => (i % 2 === 1 ? el('b', '', part) : part));
+  // So does a connection such as 1 → 4.
+  const joined = kept.replace(/ → /g, '\u00a0→\u00a0');
+  return joined.split('**').map((part, i) => (i % 2 === 1 ? el('b', '', part) : part));
 }
 
 /** A component's settings as the guide compares them: the fixed 5/2 and 5/3 types in the terms of
@@ -137,7 +79,7 @@ interface MarkedCard {
   settings: Record<string, unknown>;
 }
 
-function renderTable(head: string[], rows: string[][]): HTMLElement {
+export function renderTable(head: string[], rows: string[][]): HTMLElement {
   const table = el('table', 'guideTable');
   const tr = el('tr');
   for (const h of head) tr.append(el('th', '', ...rich(h)));
@@ -154,8 +96,12 @@ function renderTable(head: string[], rows: string[][]): HTMLElement {
   return table;
 }
 
-function renderSection(section: GuideSection, marked: MarkedCard[]): HTMLElement {
-  const box = el('section', '', el('h3', '', section.heading));
+function renderSection(
+  section: GuideSection,
+  marked: MarkedCard[],
+  level: 'h3' | 'h4' = 'h3',
+): HTMLElement {
+  const box = el('section', '', el(level, '', section.heading));
   for (const p of section.paragraphs ?? []) box.append(el('p', '', ...rich(p)));
   if (section.list) {
     box.append(el('ul', '', ...section.list.map((item) => el('li', '', ...rich(item)))));
@@ -190,13 +136,13 @@ function renderSection(section: GuideSection, marked: MarkedCard[]): HTMLElement
 }
 
 /** The symbol, and beside it the inside of the real part where there is a drawing of it. */
-function renderPictures(entry: GuideEntry): HTMLElement | null {
-  if (!entry.symbol) return null;
+function renderPictures(symbol: GuideSymbol | undefined): HTMLElement | null {
+  if (!symbol) return null;
   const figure = (caption: string, pic: SVGSVGElement): HTMLElement =>
     el('figure', '', pic, el('figcaption', '', caption));
-  const row = el('div', 'guideFigures', figure('Symbol', symbolPicture(entry.symbol)));
-  if (hasCutaway(entry.symbol)) {
-    row.append(figure('Inside (cutaway view)', symbolPicture(entry.symbol, 'cutaway')));
+  const row = el('div', 'guideFigures', figure('Symbol', symbolPicture(symbol)));
+  if (hasCutaway(symbol)) {
+    row.append(figure('Inside (cutaway view)', symbolPicture(symbol, 'cutaway')));
   }
   return row;
 }
@@ -213,53 +159,47 @@ function renderQuestions(questions: Array<[string, string]>): HTMLElement {
 }
 
 interface GuideWindow {
-  show(id: string): void;
+  /** Turns to a page; `comp` is the component it was opened from, if any. */
+  open(id: string, comp: Component | null): void;
   focus(): void;
-  refreshMarks(): void;
+  refresh(): void;
 }
 
 let open: GuideWindow | null = null;
 let listening = false;
 
-/** Opens the guide - at the page about components of `type`, if given - or turns the window
- * already open to that page. */
-export function openComponentGuide(type?: string): void {
+/** Opens the guide - at the page about `target`, a component on the canvas or a type of
+ * component, if given - or turns the window already open to that page. */
+export function openComponentGuide(target?: string | Component): void {
   const selected = getSelectedComponents();
-  const wanted = type ?? (selected.length === 1 ? (selected[0] as Component).type : undefined);
-  const entry = wanted === undefined ? undefined : guideEntryForType(wanted);
+  const wanted = target ?? (selected.length === 1 ? (selected[0] as Component) : undefined);
+  const comp = typeof wanted === 'object' ? wanted : null;
+  const entry =
+    wanted === undefined
+      ? undefined
+      : guideEntryForType(typeof wanted === 'string' ? wanted : wanted.type);
   if (open) {
-    if (entry) open.show(entry.id);
+    if (entry) open.open(entry.id, comp);
     open.focus();
     return;
   }
   if (!listening) {
     listening = true;
-    onSelectionChange(() => open?.refreshMarks());
-    appState.onChange(() => open?.refreshMarks());
+    onSelectionChange(() => open?.refresh());
+    appState.onChange(() => open?.refresh());
   }
-  open = createWindow((entry ?? (GUIDE_ENTRIES[0] as GuideEntry)).id);
+  open = createWindow();
+  open.open((entry ?? (GUIDE_ENTRIES[0] as GuideEntry)).id, comp);
   open.focus();
 }
 
-function createWindow(firstId: string): GuideWindow {
-  let rect = loadRect();
-  let fullSize = false;
+function createWindow(): GuideWindow {
   let current = '';
   let marked: MarkedCard[] = [];
   let depth = loadDepth();
+  const setups = createGuideSetups();
+  let setupBox: HTMLElement | null = null;
 
-  const win = el('div', 'guideWindow');
-  win.setAttribute('role', 'dialog');
-  win.setAttribute('aria-label', 'Component guide');
-  win.tabIndex = -1;
-
-  const sizeBtn = el('button', 'guideHeaderBtn');
-  sizeBtn.type = 'button';
-  sizeBtn.append(createIcon('fit'));
-  const closeBtn = el('button', 'guideHeaderBtn', '✕');
-  closeBtn.type = 'button';
-  closeBtn.title = 'Close (Esc)';
-  closeBtn.setAttribute('aria-label', 'Close');
   const depthBtns = (
     [
       ['intro', 'Introduction', 'The basics of each component'],
@@ -275,15 +215,21 @@ function createWindow(firstId: string): GuideWindow {
   const depthGroup = el('div', 'guideDepth', ...depthBtns.map((d) => d.btn));
   depthGroup.setAttribute('role', 'group');
   depthGroup.setAttribute('aria-label', 'How much to read');
-  const header = el(
-    'div',
-    'guideHeader',
-    el('h2', '', 'Component guide'),
-    depthGroup,
-    sizeBtn,
-    closeBtn,
-  );
-  header.title = 'Drag to move, double-click for full size';
+  const pdfBtn = el('button', 'guideHeaderBtn guidePdfBtn', createIcon('download'), 'PDF');
+  pdfBtn.type = 'button';
+  pdfBtn.title = 'Save this page as a PDF, as it is shown';
+  pdfBtn.setAttribute('aria-label', 'Save this page as a PDF');
+  pdfBtn.addEventListener('click', () => {
+    pdfBtn.disabled = true;
+    const title = guideEntry(current)?.title ?? 'Component guide';
+    saveGuidePdf(page, title, depth === 'deep' ? 'In depth' : 'Introduction', GUIDE_CREDIT)
+      .catch((err: unknown) => {
+        window.alert(`Couldn't make the PDF: ${err instanceof Error ? err.message : err}`);
+      })
+      .finally(() => {
+        pdfBtn.disabled = false;
+      });
+  });
 
   const search = el('input', 'libFilter');
   search.type = 'search';
@@ -294,81 +240,165 @@ function createWindow(firstId: string): GuideWindow {
   nav.setAttribute('aria-label', 'Components');
   const page = el('article', 'guidePage');
   page.tabIndex = 0;
-  win.append(header, el('div', 'guideBody', nav, page), el('div', 'guideCredit', GUIDE_CREDIT));
 
-  function applyRect(): void {
-    const r = fullSize
-      ? clampRect({ x: MARGIN, y: MARGIN, w: window.innerWidth, h: window.innerHeight })
-      : rect;
-    win.style.left = `${r.x}px`;
-    win.style.top = `${r.y}px`;
-    win.style.width = `${r.w}px`;
-    win.style.height = `${r.h}px`;
-    const label = fullSize ? 'Back to the earlier size' : 'Full size';
-    sizeBtn.title = label;
-    sizeBtn.setAttribute('aria-label', label);
-    sizeBtn.setAttribute('aria-pressed', String(fullSize));
-  }
-  function toggleFullSize(): void {
-    fullSize = !fullSize;
-    applyRect();
-  }
+  const { win, dismiss } = createFloatingWindow({
+    title: 'Component guide',
+    storageKey: STORAGE_KEY,
+    width: 1000,
+    height: 760,
+    controls: [depthGroup, pdfBtn],
+    // Resizing can move the list above the page: keep the open page's name in sight.
+    onResize: () => list.querySelector('[aria-current]')?.scrollIntoView?.({ block: 'nearest' }),
+    mayClose: () => {
+      if (!setups.pending()) return true;
+      askToApply(dismiss);
+      return false;
+    },
+    onClosed: () => {
+      open = null;
+    },
+  });
+  win.append(el('div', 'guideBody', nav, page), el('div', 'guideCredit', GUIDE_CREDIT));
 
-  /** Follows the pointer from a press on `handle`: `move` gets the distance so far and the
-   * rectangle at the start. */
-  function onDrag(handle: HTMLElement, move: (dx: number, dy: number, from: Rect) => Rect): void {
-    handle.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0 || (e.target as Element).closest('button')) return;
-      e.preventDefault();
-      // From full size, a drag starts at the size it is seen at.
-      const from = fullSize
-        ? clampRect({ x: MARGIN, y: MARGIN, w: window.innerWidth, h: window.innerHeight })
-        : { ...rect };
-      let moved = false;
-      handle.setPointerCapture(e.pointerId);
-      const onMove = (ev: PointerEvent): void => {
-        const dx = ev.clientX - e.clientX;
-        const dy = ev.clientY - e.clientY;
-        if (!moved && Math.hypot(dx, dy) < 3) return;
-        moved = true;
-        fullSize = false;
-        rect = clampRect(move(dx, dy, from));
-        applyRect();
-      };
-      const onEnd = (): void => {
-        handle.removeEventListener('pointermove', onMove);
-        handle.removeEventListener('pointerup', onEnd);
-        handle.removeEventListener('pointercancel', onEnd);
-        if (!moved) return;
-        storeRect(rect);
-        // Resizing can move the list above the page: keep the open page's name in sight.
-        list.querySelector('[aria-current]')?.scrollIntoView?.({ block: 'nearest' });
-      };
-      handle.addEventListener('pointermove', onMove);
-      handle.addEventListener('pointerup', onEnd);
-      handle.addEventListener('pointercancel', onEnd);
+  /** Asks whether the changes made in the guide are to be made on the canvas too, then goes on
+   * with `then` - unless the answer is to go on reading. */
+  function askToApply(then: () => void): void {
+    const pending = setups.pending();
+    if (!pending || win.querySelector('.guidePrompt')) return;
+    const behind = [...win.children] as HTMLElement[];
+    const button = (label: string, className: string, run: () => void): HTMLButtonElement => {
+      const btn = el('button', className, label);
+      btn.type = 'button';
+      btn.addEventListener('click', () => {
+        back();
+        run();
+      });
+      return btn;
+    };
+    const apply = button('Apply', 'btn btnPrimary', () => {
+      setups.apply();
+      then();
     });
+    const box = el(
+      'div',
+      'guidePromptBox',
+      el('h2', '', `Apply the changes to ${pending.name}?`),
+      renderTable(['Setting', 'Now', 'New'], pending.rows),
+      ...lostNote(pending.lostPorts),
+      el(
+        'div',
+        'guidePromptButtons',
+        button('Keep reading', 'btn', () => page.focus()),
+        button('Don’t apply', 'btn', () => {
+          setups.discard();
+          then();
+        }),
+        apply,
+      ),
+    );
+    box.setAttribute('role', 'alertdialog');
+    box.setAttribute('aria-label', `Apply the changes to ${pending.name}?`);
+    const prompt = el('div', 'guidePrompt', box);
+    function back(): void {
+      prompt.remove();
+      for (const part of behind) part.inert = false;
+    }
+    prompt.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      back();
+      page.focus();
+    });
+    for (const part of behind) part.inert = true;
+    win.append(prompt);
+    apply.focus();
   }
 
-  onDrag(header, (dx, dy, from) => ({ ...from, x: from.x + dx, y: from.y + dy }));
-  for (const side of ['n', 'e', 's', 'w', 'ne', 'nw', 'se', 'sw']) {
-    const handle = el('div', `guideResize guideResize--${side}`);
-    onDrag(handle, (dx, dy, from) => {
-      const r = { ...from };
-      // The opposite edge stays put, also when the window can't get any smaller or larger.
-      if (side.includes('e')) r.w = Math.min(from.w + dx, window.innerWidth - from.x - MARGIN);
-      if (side.includes('s')) r.h = Math.min(from.h + dy, window.innerHeight - from.y - MARGIN);
-      if (side.includes('w')) {
-        r.w = Math.max(MIN_W, Math.min(from.w - dx, from.x + from.w - MARGIN));
-        r.x = from.x + from.w - r.w;
+  function lostNote(ports: string[]): HTMLElement[] {
+    if (ports.length === 0) return [];
+    const text =
+      ports.length === 1
+        ? `The tube on port ${ports[0]} will be removed.`
+        : `The tubes on ports ${ports.join(' and ')} will be removed.`;
+    return [el('p', 'guideWarning', text)];
+  }
+
+  /** The set-up of the valve the page is about, with the text for exactly that valve. */
+  function renderSetup(): HTMLElement | null {
+    const view = setups.view(current, depth);
+    if (!view) return null;
+    const box = el('section', 'guideSetup', el('h3', '', 'Set up the valve'));
+
+    const bar = el('div', 'guideSetupBar');
+    if (view.linkedTo === null) {
+      bar.append(
+        el('p', '', 'Choose, and read about exactly that valve. Nothing on the canvas changes.'),
+      );
+    } else {
+      const pending = setups.pending();
+      bar.append(
+        el(
+          'p',
+          '',
+          'Linked to ',
+          el('b', '', view.linkedTo),
+          pending ? ': changed here, not yet on the canvas.' : ' on the canvas.',
+        ),
+      );
+      if (pending) {
+        const undo = el('button', 'guideLink', 'Undo changes');
+        undo.type = 'button';
+        undo.addEventListener('click', () => {
+          setups.discard();
+          updateSetup();
+        });
+        const apply = el('button', 'guideLink guideLink--primary', `Apply to ${view.linkedTo}`);
+        apply.type = 'button';
+        apply.addEventListener('click', () => {
+          setups.apply();
+          updateSetup();
+        });
+        bar.append(undo, apply, ...lostNote(pending.lostPorts));
       }
-      if (side.includes('n')) {
-        r.h = Math.max(MIN_H, Math.min(from.h - dy, from.y + from.h - MARGIN));
-        r.y = from.y + from.h - r.h;
-      }
-      return r;
-    });
-    win.append(handle);
+    }
+
+    const fields = el('div', 'guideFields');
+    for (const f of view.fields) {
+      const select = el('select');
+      select.dataset.key = f.key;
+      for (const [value, label] of f.options) select.append(new Option(label, value));
+      select.value = view.cfg[f.key] ?? '';
+      select.addEventListener('change', () => {
+        setups.set(current, f.key, select.value);
+        updateSetup(f.key);
+      });
+      fields.append(el('label', '', el('span', '', f.label), select));
+    }
+
+    box.append(bar, fields);
+    const pictures = renderPictures(view.symbol);
+    if (pictures) box.append(pictures);
+    box.append(el('h4', 'guideSetupTitle', view.text.title));
+    for (const p of view.text.intro) box.append(el('p', '', ...rich(p)));
+    for (const section of view.text.sections) box.append(renderSection(section, [], 'h4'));
+    return box;
+  }
+
+  /** Draws the set-up anew after a change, keeping the reader's place and the field in hand. */
+  function updateSetup(field?: string): void {
+    const next = renderSetup();
+    if (!setupBox || !next) return;
+    const scrolled = page.scrollTop;
+    const focused = field ?? (document.activeElement as HTMLElement | null)?.dataset.key;
+    const hadFocus = setupBox.contains(document.activeElement);
+    setupBox.replaceWith(next);
+    setupBox = next;
+    page.scrollTop = scrolled;
+    if (field || hadFocus) {
+      (next.querySelector<HTMLElement>(`select[data-key="${focused}"]`) ?? page).focus({
+        preventScroll: true,
+      });
+    }
   }
 
   function renderList(): void {
@@ -414,7 +444,7 @@ function createWindow(firstId: string): GuideWindow {
   function setDepth(next: GuideDepth): void {
     if (next === depth) return;
     const top = page.getBoundingClientRect().top;
-    const reading = [...page.querySelectorAll('h3')]
+    const reading = [...page.querySelectorAll('h3, h4')]
       .filter((h) => h.getBoundingClientRect().top - top < page.clientHeight / 3)
       .map((h) => h.textContent)
       .reverse();
@@ -424,7 +454,7 @@ function createWindow(firstId: string): GuideWindow {
     show(current);
     if (!scrolled) return;
     // Its own heading, or the nearest one before it that the other text has too.
-    const headings = [...page.querySelectorAll('h3')];
+    const headings = [...page.querySelectorAll('h3, h4')];
     for (const text of reading) {
       const h = headings.find((other) => other.textContent === text);
       if (h) {
@@ -455,8 +485,11 @@ function createWindow(firstId: string): GuideWindow {
     marked = [];
     const parts: Node[] = [el('h2', '', entry.title)];
     for (const p of entry.intro) parts.push(el('p', 'guideIntro', ...rich(p)));
-    const pictures = renderPictures(entry);
+    const setup = renderSetup();
+    // The set-up has pictures of its own.
+    const pictures = setup ? null : renderPictures(entry.symbol);
     if (pictures) parts.push(pictures);
+    if (setup) parts.push(setup);
     if (entry.ports) {
       parts.push(
         el('section', '', el('h3', '', 'Ports'), renderTable(['Port', 'Use'], entry.ports)),
@@ -494,41 +527,34 @@ function createWindow(firstId: string): GuideWindow {
     for (const d of depthBtns) d.btn.setAttribute('aria-pressed', String(d.value === depth));
     page.replaceChildren(...parts);
     page.scrollTop = 0;
+    setupBox = setup;
     refreshMarks();
     renderList();
     list.querySelector('[aria-current]')?.scrollIntoView?.({ block: 'nearest' });
-  }
-
-  function onWindowResize(): void {
-    rect = clampRect(rect);
-    applyRect();
-  }
-  function close(): void {
-    win.remove();
-    window.removeEventListener('resize', onWindowResize);
-    open = null;
   }
 
   search.addEventListener('input', renderList);
   search.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') list.querySelector<HTMLButtonElement>('.guideListItem')?.click();
   });
-  sizeBtn.addEventListener('click', toggleFullSize);
-  header.addEventListener('dblclick', (e) => {
-    if (!(e.target as Element).closest('button')) toggleFullSize();
-  });
-  closeBtn.addEventListener('click', close);
-  // Keys pressed while reading are the guide's: the arrows scroll it rather than nudge the
-  // selected component, and Ctrl+C copies its text.
-  win.addEventListener('keydown', (e) => {
-    e.stopPropagation();
-    if (e.key === 'Escape') close();
-  });
-  win.addEventListener('copy', (e) => e.stopPropagation());
-  window.addEventListener('resize', onWindowResize);
 
-  applyRect();
-  document.body.appendChild(win);
-  show(firstId);
-  return { show, focus: () => page.focus(), refreshMarks };
+  return {
+    open(id, comp) {
+      const turn = (): void => {
+        setups.link(comp, id);
+        show(id);
+      };
+      // Already about this one: its changes stay.
+      if (comp && setups.linkedComponent() === comp) show(id);
+      else if (setups.pending()) askToApply(turn);
+      else turn();
+    },
+    focus: () => {
+      if (!win.querySelector('.guidePrompt')) page.focus();
+    },
+    refresh() {
+      if (setups.refresh()) updateSetup();
+      refreshMarks();
+    },
+  };
 }

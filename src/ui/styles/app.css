@@ -1486,14 +1486,6 @@ body:not(.tipsOn) .tipText {
   background: var(--surface);
 }
 
-.tipsDialog {
-  width: 520px;
-}
-
-.tipsDialog .inspectorSectionHeading:first-of-type {
-  margin-top: 0;
-}
-
 .termsDialog {
   width: 600px;
   display: flex;
@@ -1542,16 +1534,12 @@ body:not(.tipsOn) .tipText {
   padding-right: 20px;
 }
 
-.tipsList {
-  margin: 0 0 14px;
-  padding-left: 18px;
-  font-size: 12.5px;
-  line-height: 1.6;
-  color: var(--ink);
+.guideTips .guideTable th:first-child {
+  width: 36%;
 }
 
-.tipsList li {
-  margin-bottom: 4px;
+.guidePage .tipsList li {
+  margin-bottom: 8px;
 }
 
 /* Electrical circuit: terminals and wires are drawn apart from pneumatics (thin dark-blue
@@ -3577,6 +3565,18 @@ body.themeDark .workspace textarea {
   cursor: pointer;
 }
 
+.guidePdfBtn {
+  gap: 5px;
+  width: auto;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 13px;
+}
+
+.guideHeaderBtn:disabled {
+  opacity: 0.4;
+}
+
 .guideHeaderBtn:hover {
   background: var(--panel);
   color: var(--ink);
@@ -3677,6 +3677,126 @@ body.themeDark .workspace textarea {
 
 .guidePage li {
   margin: 3px 0;
+}
+
+/* The valve's set-up: its choices, and the text for exactly that valve. */
+.guideSetup {
+  margin: 16px 0 28px;
+  padding: 14px 16px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.guidePage .guideSetup h3 {
+  margin-top: 0;
+}
+
+.guidePage h4 {
+  margin: 18px 0 5px;
+  font-size: 14px;
+}
+
+.guidePage .guideSetupTitle {
+  font-size: 16px;
+}
+
+.guideSetupBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-bottom: 10px;
+}
+
+.guideSetupBar p {
+  flex: 1 1 260px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.guideSetupBar p b {
+  color: var(--ink);
+}
+
+.guideSetupBar .guideWarning {
+  flex-basis: 100%;
+}
+
+.guideWindow .guideWarning {
+  color: #8a5300;
+  font-size: 13px;
+}
+
+.guideFields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 8px 12px;
+}
+
+.guideFields span {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.guideFields select {
+  width: 100%;
+  padding: 5px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.guideLink.guideLink--primary {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: #fff;
+}
+
+/* The question on closing with changes not applied. */
+.guidePrompt {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  border-radius: 10px;
+  background: rgb(17 24 39 / 35%);
+}
+
+.guidePromptBox {
+  width: 480px;
+  max-width: 100%;
+  max-height: 100%;
+  overflow: auto;
+  padding: 18px 20px;
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.guidePromptBox h2 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+
+.guidePromptButtons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.guidePromptButtons .btn {
+  width: auto;
+  margin: 0;
+  padding: 7px 14px;
 }
 
 .guideFigures {
@@ -3918,7 +4038,22 @@ body.themeDark .workspace textarea {
   }
 
   .guideDepth button {
-    padding: 4px 8px;
+    padding: 4px 6px;
+    font-size: 12px;
+  }
+
+  .guideHeaderBtn {
+    width: 26px;
+  }
+
+  .guidePdfBtn {
+    width: auto;
+    padding: 0 3px;
+    font-size: 12px;
+  }
+
+  .guidePdfBtn svg {
+    display: none;
   }
 
   .guideBody {

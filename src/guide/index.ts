@@ -7,10 +7,10 @@ import { LOGIC_AND_FLOW_DETAILS } from './details/logicAndFlow';
 import { VALVE_DETAILS } from './details/valves';
 import { ELECTRICAL_ENTRIES } from './electrical';
 import { LOGIC_AND_FLOW_ENTRIES } from './logicAndFlow';
-import type { GuideDetails, GuideEntry, GuideSection } from './types';
+import type { GuideDepth, GuideDetails, GuideEntry, GuideSection } from './types';
 import { VALVE_ENTRIES } from './valves';
 
-export type { GuideEntry, GuideSection, GuideSymbol, GuideVariant } from './types';
+export type { GuideDepth, GuideEntry, GuideSection, GuideSymbol, GuideVariant } from './types';
 
 /** Every page of the component guide, in the order the list shows them. */
 export const GUIDE_ENTRIES: GuideEntry[] = [
@@ -31,9 +31,6 @@ export const GUIDE_DETAILS: Readonly<Record<string, GuideDetails>> = {
   ...LOGIC_AND_FLOW_DETAILS,
   ...ELECTRICAL_DETAILS,
 };
-
-/** How much of a page is shown. */
-export type GuideDepth = 'intro' | 'deep';
 
 /** The page's sections in reading order: the introduction's, and in depth each one's further
  * explanation right after it, with the rest at the end. */
