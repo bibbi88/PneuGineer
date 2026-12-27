@@ -462,7 +462,7 @@ const FIVE_PORT: Configurable = {
         : mono
           ? `A **monostable** valve. ${cap(S14)} sends the rod out. As soon as that signal ends, the spring returns the valve and the rod goes in.`
           : `A **bistable** valve, a memory. ${cap(S14)} sends the rod out, and ${S12} brings it in. A short signal is enough: the valve stays where it was last put.`,
-      pilotText(cfg),
+      ...(depth === 'deep' || cfg.pilotSupply !== 'none' ? [pilotText(cfg)] : []),
     ];
 
     const OUT = '1 → 4, 2 → 3; 5 blocked';
@@ -577,7 +577,7 @@ const FIVE_PORT: Configurable = {
       { heading: 'What to connect', table: { head: ['Port or name', 'Use'], rows: connect } },
       { heading: 'Good to know', list: know },
     ];
-    if (depth === 'intro') return { title, intro, sections };
+    if (depth === 'intro') return { title, intro, sections: sections.slice(0, 1) };
 
     sections.push(endSection(cfg, 'left'));
     if (cfg.right !== 'spring') sections.push(endSection(cfg, 'right'));
@@ -885,7 +885,9 @@ const THREE_PORT: Configurable = {
       { heading: 'What to connect', table: { head: ['Port or name', 'Use'], rows: connect } },
       { heading: 'Good to know', list: know },
     ];
-    if (depth === 'intro') return { title, intro, sections };
+    if (depth === 'intro') {
+      return { title, intro: intro.slice(0, 1), sections: sections.slice(0, 1) };
+    }
 
     sections.push(
       {
@@ -1089,7 +1091,9 @@ const TIME_DELAY: Configurable = {
         ],
       },
     ];
-    if (depth === 'intro') return { title, intro, sections };
+    if (depth === 'intro') {
+      return { title, intro: intro.slice(0, 1), sections: sections.slice(0, 1) };
+    }
     sections.push(
       {
         heading: 'Which way the air is throttled',

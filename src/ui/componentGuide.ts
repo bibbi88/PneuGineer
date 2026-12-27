@@ -7,6 +7,7 @@ import {
   GUIDE_ENTRIES,
   guideEntry,
   guideEntryForType,
+  guideMistakes,
   guideSections,
   searchGuide,
   type GuideDepth,
@@ -496,15 +497,26 @@ function createWindow(): GuideWindow {
       );
     }
     for (const section of guideSections(entry, depth)) parts.push(renderSection(section, marked));
-    if (entry.mistakes) {
+    const mistakes = guideMistakes(entry, depth);
+    if (mistakes.length > 0) {
       const box = el('section', '', el('h3', '', 'Common mistakes'));
-      for (const [title, text] of entry.mistakes) {
+      for (const [title, text] of mistakes) {
         box.append(el('div', 'guideMistake', el('b', '', title), el('p', '', ...rich(text))));
       }
       parts.push(box);
     }
     const questions = depth === 'deep' ? GUIDE_DETAILS[id]?.questions : undefined;
     if (questions) parts.push(renderQuestions(questions));
+    if (depth === 'intro' && GUIDE_DETAILS[id]) {
+      const more = el('button', 'guideLink', 'Read more in depth');
+      more.type = 'button';
+      more.addEventListener('click', () => {
+        setDepth('deep');
+        page.scrollTop = 0;
+        page.focus();
+      });
+      parts.push(el('div', 'guideMore', more));
+    }
     if (entry.related) {
       const links = el('div', 'guideRelated');
       for (const other of entry.related) {

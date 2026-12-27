@@ -61,7 +61,9 @@ export function initViewport(
     };
   }
 
-  function isOverWorkspace(clientX: number, clientY: number): boolean {
+  function isOverWorkspace({ clientX, clientY, target }: MouseEvent): boolean {
+    // A window or dialog in front of the canvas scrolls for itself.
+    if (target instanceof Element && target.closest('.guideWindow, .modalBackdrop')) return false;
     const rect = workspaceEl.getBoundingClientRect();
     return (
       clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom
@@ -71,7 +73,7 @@ export function initViewport(
   window.addEventListener(
     'wheel',
     (e) => {
-      if (!isOverWorkspace(e.clientX, e.clientY)) return;
+      if (!isOverWorkspace(e)) return;
       e.preventDefault();
       const rect = workspaceEl.getBoundingClientRect();
       const delta = -Math.sign(e.deltaY) * 0.12;
@@ -89,7 +91,7 @@ export function initViewport(
   );
 
   window.addEventListener('mousedown', (e) => {
-    if (!isOverWorkspace(e.clientX, e.clientY)) return;
+    if (!isOverWorkspace(e)) return;
     // Middle drag, or Alt with either outer button. Alt is what keeps the left-button pan out
     // of the way of marquee selection, which owns a plain left drag on empty canvas.
     const panButton = e.button === 1 || ((e.button === 0 || e.button === 2) && e.altKey);
@@ -117,7 +119,7 @@ export function initViewport(
   });
 
   window.addEventListener('contextmenu', (e) => {
-    if (isOverWorkspace(e.clientX, e.clientY)) e.preventDefault();
+    if (isOverWorkspace(e)) e.preventDefault();
   });
 
   applyTransform();

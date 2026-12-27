@@ -3902,6 +3902,10 @@ body.themeDark .workspace textarea {
   margin: 0;
 }
 
+.guideMore {
+  margin-top: 18px;
+}
+
 .guideRelated {
   display: flex;
   flex-wrap: wrap;

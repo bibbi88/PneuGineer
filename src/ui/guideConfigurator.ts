@@ -144,7 +144,10 @@ export function createGuideSetups() {
       if (!s) return null;
       const comp = s.linked ? linkedComponent() : null;
       return {
-        fields: s.api.fields(s.cfg, s.linked ? sensorNames() : undefined),
+        // The port ends are a detail that the introduction leaves out.
+        fields: s.api
+          .fields(s.cfg, s.linked ? sensorNames() : undefined)
+          .filter((f) => depth === 'deep' || !f.key.startsWith('silencer')),
         cfg: s.cfg,
         symbol: s.api.symbol(s.cfg) as GuideSymbol,
         text: s.api.describe(s.cfg, depth),

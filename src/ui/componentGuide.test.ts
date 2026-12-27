@@ -110,8 +110,22 @@ describe('the in-depth texts', () => {
       const added = GUIDE_DETAILS[e.id]?.sections.length ?? 0;
       expect(headings.length, e.id).toBe(e.sections.length + added);
       expect(new Set(headings).size, e.id).toBe(headings.length);
-      expect(guideSections(e, 'intro')).toEqual(e.sections);
     }
+  });
+
+  it('leave the introduction short', () => {
+    for (const e of GUIDE_ENTRIES) {
+      const intro = guideSections(e, 'intro');
+      const deep = guideSections(e, 'deep');
+      for (const s of intro) expect(deep, e.id).toContain(s);
+      if (e.id === 'glossary') continue;
+      const words = JSON.stringify([e.intro, intro]).split(/\s+/).length;
+      expect(words, e.id).toBeLessThan(260);
+    }
+    // Every section named as kept does exist.
+    expect(guideSections(guideEntry('symbols')!, 'intro')).toHaveLength(3);
+    expect(guideSections(guideEntry('valve32limit')!, 'intro')).toHaveLength(1);
+    expect(guideSections(guideEntry('eleccontact')!, 'intro')).toHaveLength(2);
   });
 
   it('are searched only when they are shown', () => {
@@ -179,6 +193,7 @@ describe('the guide’s window', () => {
   });
 
   it('marks the alternative the selected component has, and follows it', () => {
+    localStorage.setItem('pneugineer.guideDepth', 'deep');
     const valve = place('timeDelayValve');
     selectOnly(valve.id);
     openComponentGuide();
@@ -191,6 +206,7 @@ describe('the guide’s window', () => {
   });
 
   it('knows a fixed 5/2 type as the settings it amounts to', () => {
+    localStorage.setItem('pneugineer.guideDepth', 'deep');
     const valve = place('valve52Mono');
     selectOnly(valve.id);
     openComponentGuide();
@@ -301,11 +317,11 @@ describe('the valve set-up', () => {
     const valve = place('valve52Cfg');
     const other = place('orValve');
     openComponentGuide(valve);
-    choose('silencer3', 'none');
+    choose('pilotSupply', 'internal');
     openComponentGuide(other);
     expect(pageTitle()).toBe('5/2 valve');
     button('Apply')?.click();
-    expect(valve.snapshot().silencer3).toBe('none');
+    expect(valve.snapshot().pilotSupply).toBe('internal');
     expect(pageTitle()).toBe('OR valve');
   });
 

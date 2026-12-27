@@ -32,14 +32,43 @@ export const GUIDE_DETAILS: Readonly<Record<string, GuideDetails>> = {
   ...ELECTRICAL_DETAILS,
 };
 
-/** The page's sections in reading order: the introduction's, and in depth each one's further
- * explanation right after it, with the rest at the end. */
+/** The longer pages' sections that the introduction keeps; the others wait for the in-depth
+ * reading. On the valves' pages the set-up tells about the alternatives. */
+const INTRO_SECTIONS: Readonly<Record<string, string[]>> = {
+  symbols: ['The name: 3/2, 5/2, 5/3', 'Inside the boxes', 'Port numbers'],
+  flowbasics: ['Pressure and force', 'Flow and speed'],
+  cylinderdouble: ['How it works', 'Controlling the speed'],
+  cylindersingle: ['Push or pull'],
+  valve32button: [],
+  valve32limit: ['Sensor key: which cylinder it stands at'],
+  valve32air: [],
+  valve52: [],
+  valve53: [],
+  solenoidvalves: ['Connecting the coil: the name does it'],
+  timedelay: ['The three parts in the frame'],
+  elecbutton: ['Normally open or normally closed'],
+  eleccontact: ['The signal name', 'Normally open or normally closed'],
+};
+const INTRO_MISTAKES = 2;
+
+/** The page's sections in reading order: the introduction's, and in depth all of them, each with
+ * its further explanation right after it and the rest at the end. */
 export function guideSections(entry: GuideEntry, depth: GuideDepth): GuideSection[] {
-  const extra = depth === 'deep' ? (GUIDE_DETAILS[entry.id]?.sections ?? []) : [];
+  if (depth === 'intro') {
+    const kept = INTRO_SECTIONS[entry.id];
+    return kept ? entry.sections.filter((s) => kept.includes(s.heading)) : entry.sections;
+  }
+  const extra = GUIDE_DETAILS[entry.id]?.sections ?? [];
   return [
     ...entry.sections.flatMap((s) => [s, ...extra.filter((d) => d.follows === s.heading)]),
     ...extra.filter((d) => d.follows === undefined),
   ];
+}
+
+/** What usually goes wrong: the introduction has the most common. */
+export function guideMistakes(entry: GuideEntry, depth: GuideDepth): Array<[string, string]> {
+  const all = entry.mistakes ?? [];
+  return depth === 'intro' ? all.slice(0, INTRO_MISTAKES) : all;
 }
 
 /** Where the texts come from - shown at the foot of the guide. */
@@ -76,8 +105,11 @@ export function searchGuide(query: string, depth: GuideDepth = 'intro'): GuideEn
   for (const entry of GUIDE_ENTRIES) {
     let text = searchText.get(entry);
     if (!text) {
-      const intro = textOf(entry).replaceAll('**', '').toLowerCase();
-      const more = textOf(GUIDE_DETAILS[entry.id]).replaceAll('**', '').toLowerCase();
+      const shown = { ...entry, sections: guideSections(entry, 'intro') };
+      const intro = textOf({ ...shown, mistakes: guideMistakes(entry, 'intro') })
+        .replaceAll('**', '')
+        .toLowerCase();
+      const more = textOf([entry, GUIDE_DETAILS[entry.id]]).replaceAll('**', '').toLowerCase();
       text = {
         names: textOf([entry.title, entry.keywords, entry.category]).toLowerCase(),
         intro,

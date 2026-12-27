@@ -286,6 +286,7 @@ export async function guideBlocks(
       if (
         is('guideContents') ||
         is('guideSetupBar') ||
+        is('guideMore') ||
         el.querySelector(':scope > .guideRelated')
       ) {
         continue;
