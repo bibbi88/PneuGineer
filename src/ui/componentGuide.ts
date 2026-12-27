@@ -3,10 +3,13 @@ import { configFromLegacy } from '../components/valve52Configurable';
 import type { Component } from '../core/types';
 import {
   GUIDE_CREDIT,
+  GUIDE_DETAILS,
   GUIDE_ENTRIES,
   guideEntry,
   guideEntryForType,
+  guideSections,
   searchGuide,
+  type GuideDepth,
   type GuideEntry,
   type GuideSection,
 } from '../guide';
@@ -18,12 +21,14 @@ import { config53FromLegacy } from './valveConfigurator';
 /**
  * The component guide: a window with every component in a list and a page about each - how it
  * works, its ports, its settings side by side, and what usually goes wrong (the texts are in
- * src/guide). It floats over the canvas without blocking it, so a circuit can be built or run
+ * src/guide). A switch in its header chooses between an introduction and the in-depth text, which
+ * adds background, worked examples and questions. It floats over the canvas without blocking it, so a circuit can be built or run
  * while reading; it can be moved, resized from any edge and made full size, and opens again where
  * it was. The alternative the selected component has is marked, and follows its settings.
  */
 
 const STORAGE_KEY = 'pneugineer.guideWindow';
+const DEPTH_KEY = 'pneugineer.guideDepth';
 const MIN_W = 340;
 const MIN_H = 260;
 const DEFAULT_W = 1000;
@@ -78,6 +83,22 @@ function storeRect(r: Rect): void {
   }
 }
 
+function loadDepth(): GuideDepth {
+  try {
+    return localStorage.getItem(DEPTH_KEY) === 'deep' ? 'deep' : 'intro';
+  } catch {
+    return 'intro';
+  }
+}
+
+function storeDepth(depth: GuideDepth): void {
+  try {
+    localStorage.setItem(DEPTH_KEY, depth);
+  } catch {
+    // Storage unavailable: the choice still holds while the window is open.
+  }
+}
+
 function el<K extends keyof HTMLElementTagNameMap>(
   tag: K,
   className = '',
@@ -91,7 +112,12 @@ function el<K extends keyof HTMLElementTagNameMap>(
 
 /** `text` with its **bold** parts as <b>. */
 function rich(text: string): Array<Node | string> {
-  return text.split('**').map((part, i) => (i % 2 === 1 ? el('b', '', part) : part));
+  // A figure and its unit stay on one line.
+  const kept = text.replace(
+    /(\d) (?=(?:N|mm|cm|kg|bar|V|W|A|l|Nl|cm²|mm²|cm³|%)(?![\w²³]))/g,
+    '$1\u00a0',
+  );
+  return kept.split('**').map((part, i) => (i % 2 === 1 ? el('b', '', part) : part));
 }
 
 /** A component's settings as the guide compares them: the fixed 5/2 and 5/3 types in the terms of
@@ -141,7 +167,7 @@ function renderSection(section: GuideSection, marked: MarkedCard[]): HTMLElement
       const tag = el('span', 'guideTag', 'Selected component');
       tag.hidden = true;
       const card = el('div', 'guideCard');
-      if (v.symbol) card.append(symbolPicture(v.symbol));
+      if (v.symbol) card.append(symbolPicture(v.symbol, v.view));
       card.append(el('b', 'guideCardTitle', v.title), tag, el('p', '', ...rich(v.text)));
       cards.append(card);
       if (section.compare && v.symbol) {
@@ -173,6 +199,17 @@ function renderPictures(entry: GuideEntry): HTMLElement | null {
     row.append(figure('Inside (cutaway view)', symbolPicture(entry.symbol, 'cutaway')));
   }
   return row;
+}
+
+/** Questions to check oneself with, each answer behind a click. */
+function renderQuestions(questions: Array<[string, string]>): HTMLElement {
+  const box = el('section', '', el('h3', '', 'Check yourself'));
+  for (const [question, answer] of questions) {
+    box.append(
+      el('details', 'guideQuestion', el('summary', '', question), el('p', '', ...rich(answer))),
+    );
+  }
+  return box;
 }
 
 interface GuideWindow {
@@ -209,6 +246,7 @@ function createWindow(firstId: string): GuideWindow {
   let fullSize = false;
   let current = '';
   let marked: MarkedCard[] = [];
+  let depth = loadDepth();
 
   const win = el('div', 'guideWindow');
   win.setAttribute('role', 'dialog');
@@ -222,7 +260,29 @@ function createWindow(firstId: string): GuideWindow {
   closeBtn.type = 'button';
   closeBtn.title = 'Close (Esc)';
   closeBtn.setAttribute('aria-label', 'Close');
-  const header = el('div', 'guideHeader', el('h2', '', 'Component guide'), sizeBtn, closeBtn);
+  const depthBtns = (
+    [
+      ['intro', 'Introduction', 'The basics of each component'],
+      ['deep', 'In depth', 'Study material: background, examples and questions'],
+    ] as const
+  ).map(([value, label, title]) => {
+    const btn = el('button', '', label);
+    btn.type = 'button';
+    btn.title = title;
+    btn.addEventListener('click', () => setDepth(value));
+    return { value, btn };
+  });
+  const depthGroup = el('div', 'guideDepth', ...depthBtns.map((d) => d.btn));
+  depthGroup.setAttribute('role', 'group');
+  depthGroup.setAttribute('aria-label', 'How much to read');
+  const header = el(
+    'div',
+    'guideHeader',
+    el('h2', '', 'Component guide'),
+    depthGroup,
+    sizeBtn,
+    closeBtn,
+  );
   header.title = 'Drag to move, double-click for full size';
 
   const search = el('input', 'libFilter');
@@ -313,7 +373,7 @@ function createWindow(firstId: string): GuideWindow {
 
   function renderList(): void {
     const query = search.value.trim();
-    const entries = searchGuide(query);
+    const entries = searchGuide(query, depth);
     list.replaceChildren();
     let category = '';
     for (const entry of entries) {
@@ -328,7 +388,14 @@ function createWindow(firstId: string): GuideWindow {
       btn.addEventListener('click', () => show(entry.id));
       list.append(btn);
     }
-    if (entries.length === 0) list.append(el('p', 'guideListEmpty', 'Nothing found.'));
+    if (entries.length > 0) return;
+    list.append(el('p', 'guideListEmpty', 'Nothing found.'));
+    if (depth === 'intro' && searchGuide(query, 'deep').length > 0) {
+      const more = el('button', 'guideLink', 'Search in depth');
+      more.type = 'button';
+      more.addEventListener('click', () => setDepth('deep'));
+      list.append(more);
+    }
   }
 
   function refreshMarks(): void {
@@ -341,6 +408,44 @@ function createWindow(firstId: string): GuideWindow {
       m.card.classList.toggle('guideCard--current', same);
       m.tag.hidden = !same;
     }
+  }
+
+  /** Switches between the introduction and the in-depth text, staying at the section being read. */
+  function setDepth(next: GuideDepth): void {
+    if (next === depth) return;
+    const top = page.getBoundingClientRect().top;
+    const reading = [...page.querySelectorAll('h3')]
+      .filter((h) => h.getBoundingClientRect().top - top < page.clientHeight / 3)
+      .map((h) => h.textContent)
+      .reverse();
+    const scrolled = page.scrollTop > 0;
+    depth = next;
+    storeDepth(depth);
+    show(current);
+    if (!scrolled) return;
+    // Its own heading, or the nearest one before it that the other text has too.
+    const headings = [...page.querySelectorAll('h3')];
+    for (const text of reading) {
+      const h = headings.find((other) => other.textContent === text);
+      if (h) {
+        h.scrollIntoView?.({ block: 'start' });
+        break;
+      }
+    }
+  }
+
+  /** Links to a long page's sections. */
+  function renderContents(headings: HTMLElement[]): HTMLElement {
+    const links = el('ul');
+    for (const h of headings) {
+      const btn = el('button', 'guideContentsLink', h.textContent ?? '');
+      btn.type = 'button';
+      btn.addEventListener('click', () => h.scrollIntoView?.({ block: 'start' }));
+      links.append(el('li', '', btn));
+    }
+    const box = el('nav', 'guideContents', el('b', '', 'On this page'), links);
+    box.setAttribute('aria-label', 'On this page');
+    return box;
   }
 
   function show(id: string): void {
@@ -357,7 +462,7 @@ function createWindow(firstId: string): GuideWindow {
         el('section', '', el('h3', '', 'Ports'), renderTable(['Port', 'Use'], entry.ports)),
       );
     }
-    for (const section of entry.sections) parts.push(renderSection(section, marked));
+    for (const section of guideSections(entry, depth)) parts.push(renderSection(section, marked));
     if (entry.mistakes) {
       const box = el('section', '', el('h3', '', 'Common mistakes'));
       for (const [title, text] of entry.mistakes) {
@@ -365,6 +470,8 @@ function createWindow(firstId: string): GuideWindow {
       }
       parts.push(box);
     }
+    const questions = depth === 'deep' ? GUIDE_DETAILS[id]?.questions : undefined;
+    if (questions) parts.push(renderQuestions(questions));
     if (entry.related) {
       const links = el('div', 'guideRelated');
       for (const other of entry.related) {
@@ -380,6 +487,11 @@ function createWindow(firstId: string): GuideWindow {
       }
       parts.push(el('section', '', el('h3', '', 'Read next'), links));
     }
+    if (depth === 'deep') {
+      const headings = parts.flatMap((p) => [...(p as HTMLElement).querySelectorAll('h3')]);
+      parts.splice(1 + entry.intro.length + (pictures ? 1 : 0), 0, renderContents(headings));
+    }
+    for (const d of depthBtns) d.btn.setAttribute('aria-pressed', String(d.value === depth));
     page.replaceChildren(...parts);
     page.scrollTop = 0;
     refreshMarks();

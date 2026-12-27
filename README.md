@@ -37,7 +37,8 @@ without warranty.
 ## Components
 
 Every component is explained in the built-in **component guide**: how it works, its ports, what its
-settings change and what usually goes wrong. Open it with the "i" beside Component Library, by
+settings change and what usually goes wrong. **In depth** turns each page into study material, with
+background, worked examples and questions. Open it with the "i" beside Component Library, by
 right-clicking a component, or with About in the inspector. Its texts are written by Claude, an AI
 by Anthropic.
 

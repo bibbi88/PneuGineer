@@ -3485,6 +3485,84 @@ body.themeDark .workspace textarea {
   font-size: 15px;
 }
 
+/* Introduction | In depth */
+.guideDepth {
+  display: flex;
+  margin-right: 8px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.guideDepth button {
+  padding: 4px 12px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.guideDepth button[aria-pressed='true'] {
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 18%);
+  font-weight: 600;
+}
+
+.guideContents {
+  margin: 16px 0 4px;
+  padding: 10px 14px;
+  background: var(--bg);
+  border-radius: 8px;
+}
+
+.guidePage .guideContents ul {
+  max-width: none;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  columns: 260px;
+}
+
+.guideContents li {
+  margin: 0;
+  break-inside: avoid;
+}
+
+.guideContentsLink {
+  padding: 2px 0;
+  border: none;
+  background: none;
+  color: #0a5fd0;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.guideContentsLink:hover {
+  text-decoration: underline;
+}
+
+.guideQuestion {
+  max-width: 76ch;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.guideQuestion summary {
+  padding: 7px 0;
+  cursor: pointer;
+}
+
+.guideQuestion p {
+  margin: 0 0 10px 17px;
+  color: var(--muted);
+}
+
 .guideHeaderBtn {
   display: inline-flex;
   align-items: center;
@@ -3725,6 +3803,9 @@ body.themeDark .workspace textarea {
   background: #f0f4ff;
 }
 
+.guideDepth button:focus-visible,
+.guideContentsLink:focus-visible,
+.guideQuestion summary:focus-visible,
 .guideListItem:focus-visible,
 .guideLink:focus-visible,
 .guideHeaderBtn:focus-visible {
@@ -3823,6 +3904,23 @@ body.themeDark .workspace textarea {
 
 /* Made narrow, or on a phone: the list above the page. */
 @container (max-width: 620px) {
+  .guideHeader {
+    padding-left: 12px;
+  }
+
+  .guideHeader h2 {
+    font-size: 13.5px;
+    line-height: 1.25;
+  }
+
+  .guideDepth {
+    margin-right: 0;
+  }
+
+  .guideDepth button {
+    padding: 4px 8px;
+  }
+
   .guideBody {
     flex-direction: column;
   }

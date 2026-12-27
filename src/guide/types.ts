@@ -14,6 +14,8 @@ export interface GuideVariant {
   title: string;
   text: string;
   symbol?: GuideSymbol;
+  /** Drawn as its symbol unless given: 'cutaway' shows the inside. */
+  view?: 'cutaway';
 }
 
 export interface GuideSection {
@@ -46,4 +48,18 @@ export interface GuideEntry {
   mistakes?: Array<[title: string, text: string]>;
   /** Ids of pages worth reading next. */
   related?: string[];
+}
+
+/** A section of the in-depth text. */
+export interface GuideDetailSection extends GuideSection {
+  /** The heading of the introduction's section it belongs right after; without one it comes after
+   * them all. */
+  follows?: string;
+}
+
+/** What the in-depth reading adds to a page. */
+export interface GuideDetails {
+  sections: GuideDetailSection[];
+  /** For checking oneself: the answer is shown on a click. */
+  questions: Array<[question: string, answer: string]>;
 }

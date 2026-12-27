@@ -1,8 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { appState } from '../app/AppState';
 import { componentRegistry, createComponent } from '../components/registry';
-import { GUIDE_ENTRIES, guideEntry, guideEntryForType, searchGuide } from '../guide';
-import { withGuideComponent } from '../guide/symbolPicture';
+import {
+  GUIDE_DETAILS,
+  GUIDE_ENTRIES,
+  guideEntry,
+  guideEntryForType,
+  guideSections,
+  searchGuide,
+} from '../guide';
+import { symbolPicture, withGuideComponent } from '../guide/symbolPicture';
 import { clearSelection, selectOnly } from '../interaction/selection';
 import { openComponentGuide } from './componentGuide';
 
@@ -70,11 +77,46 @@ describe('the guide’s contents', () => {
     }
   });
 
+  it('draws the inside with the settings asked for, not the default ones', () => {
+    const inside = (type: string, state: Record<string, unknown>) =>
+      symbolPicture({ type, state }, 'cutaway').querySelector('.cutaway')?.innerHTML;
+    expect(inside('valve52', { state: 0 })).not.toBe(inside('valve52', { state: 1 }));
+    expect(inside('valve52Cfg', { left: 'solenoid', right: 'spring' })).not.toBe(
+      inside('valve52Cfg', { left: 'air', right: 'air' }),
+    );
+  });
+
   it('is found by name first, then by what the text mentions', () => {
     expect(searchGuide('shuttle')[0]?.id).toBe('or');
     expect(searchGuide('memory valve')[0]?.id).toBe('valve52');
     expect(searchGuide('METER-OUT').map((e) => e.id)).toContain('oneway');
     expect(searchGuide('zzz')).toEqual([]);
+  });
+});
+
+describe('the in-depth texts', () => {
+  it('cover every page but the glossary, with questions', () => {
+    for (const e of GUIDE_ENTRIES) {
+      if (e.id === 'glossary') continue;
+      expect(GUIDE_DETAILS[e.id]?.sections.length, e.id).toBeGreaterThan(1);
+      expect(GUIDE_DETAILS[e.id]?.questions.length, e.id).toBeGreaterThan(1);
+    }
+    for (const id of Object.keys(GUIDE_DETAILS)) expect(guideEntry(id), id).toBeDefined();
+  });
+
+  it('are all shown, each heading once', () => {
+    for (const e of GUIDE_ENTRIES) {
+      const headings = guideSections(e, 'deep').map((s) => s.heading);
+      const added = GUIDE_DETAILS[e.id]?.sections.length ?? 0;
+      expect(headings.length, e.id).toBe(e.sections.length + added);
+      expect(new Set(headings).size, e.id).toBe(headings.length);
+      expect(guideSections(e, 'intro')).toEqual(e.sections);
+    }
+  });
+
+  it('are searched only when they are shown', () => {
+    expect(searchGuide('optocouplers')).toEqual([]);
+    expect(searchGuide('optocouplers', 'deep').map((e) => e.id)).toEqual(['plc']);
   });
 });
 
@@ -98,6 +140,7 @@ describe('the guide’s window', () => {
     expect(guide()?.textContent).toContain('Claude');
   });
 
+  // Draws every page there is, so it gets longer than the usual 5 s on a busy machine.
   it('shows every page', () => {
     openComponentGuide();
     for (const e of GUIDE_ENTRIES) {
@@ -107,6 +150,25 @@ describe('the guide’s window', () => {
       item?.click();
       expect(pageTitle()).toBe(e.title);
     }
+  }, 20_000);
+
+  it('switches between introduction and in depth, and remembers which', () => {
+    const depthBtn = (label: string) =>
+      [...document.querySelectorAll<HTMLButtonElement>('.guideDepth button')].find(
+        (b) => b.textContent === label,
+      );
+    openComponentGuide('valve52');
+    expect(guide()?.textContent).not.toContain('What a pilot is');
+    depthBtn('In depth')?.click();
+    expect(pageTitle()).toBe('5/2 valve');
+    expect(guide()?.textContent).toContain('What a pilot is');
+    expect(document.querySelectorAll('.guideQuestion')).toHaveLength(5);
+    expect(depthBtn('In depth')?.getAttribute('aria-pressed')).toBe('true');
+    closeGuide();
+    openComponentGuide('orValve');
+    expect(document.querySelector('.guideContents')).not.toBeNull();
+    depthBtn('Introduction')?.click();
+    expect(document.querySelector('.guideContents')).toBeNull();
   });
 
   it('leaves nothing of its pictures in the circuit or the page', () => {

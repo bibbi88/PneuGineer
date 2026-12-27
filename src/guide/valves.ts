@@ -243,7 +243,7 @@ export const VALVE_ENTRIES: GuideEntry[] = [
         'Look for two signals fighting on the same memory valve. One of them must be made short, or be switched off.',
       ],
     ],
-    related: ['valve52', 'timedelay', 'cylinderdouble', 'valve32button'],
+    related: ['sequences', 'valve52', 'timedelay', 'cylinderdouble', 'valve32button'],
   },
   {
     id: 'valve32air',
@@ -429,7 +429,7 @@ export const VALVE_ENTRIES: GuideEntry[] = [
       ],
       ['Nothing happens with internal pilot', 'There is no pressure on port 1.'],
     ],
-    related: ['valve53', 'solenoidvalves', 'cylinderdouble', 'valve32limit'],
+    related: ['pilot', 'valve53', 'solenoidvalves', 'cylinderdouble', 'valve32limit'],
   },
   {
     id: 'valve53',
@@ -510,7 +510,7 @@ export const VALVE_ENTRIES: GuideEntry[] = [
         'The signal was too short. Keep it on, or use a bistable 5/2 valve if stopping is not needed.',
       ],
     ],
-    related: ['valve52', 'solenoidvalves', 'cylinderdouble'],
+    related: ['pilot', 'valve52', 'solenoidvalves', 'cylinderdouble'],
   },
   {
     id: 'solenoidvalves',
@@ -580,6 +580,6 @@ export const VALVE_ENTRIES: GuideEntry[] = [
         'A bistable valve stays where it is. Lock the two signals out from each other, with a normally closed contact in each branch.',
       ],
     ],
-    related: ['elecsolenoid', 'valve52', 'valve53', 'elecrelay'],
+    related: ['pilot', 'elecsolenoid', 'valve52', 'valve53', 'elecrelay'],
   },
 ];

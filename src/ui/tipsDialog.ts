@@ -69,7 +69,8 @@ const TIP_SECTIONS: TipSection[] = [
         'explanations in the inspector. Drag the inner edge of the library or the inspector to ' +
         'make it wider or narrower (double-click the edge for the default width).',
       'The component guide explains every component: how it works, its ports, what its settings ' +
-        'change and what usually goes wrong. Open it with the "i" beside Component Library, by ' +
+        'change and what usually goes wrong. Switch to In depth for study material with background, ' +
+        'examples and questions. Open it with the "i" beside Component Library, by ' +
         'right-clicking a component there or on the canvas, or with About in the inspector. The ' +
         'window can be moved and resized, and the canvas works while it is open.',
       'Right-click a component for Rotate, Copy, and Delete.',

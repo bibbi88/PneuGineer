@@ -55,8 +55,19 @@ export function attachCutaway(
   appState.onModeChange(atRest, comp.el);
   // A setting changed (a throttle's opening...): shown at once.
   appState.onChange(atRest, comp.el);
+  // Settings and position loaded into it: drawn as they are, also for one that never joins the
+  // circuit and so hears of no change (the component guide's pictures).
+  let stepped = false;
+  const restoreModel = comp.restore.bind(comp);
+  comp.restore = (data: Record<string, unknown>): void => {
+    restoreModel(data);
+    apply();
+    if (stepped) atRest();
+    else cut.update(0, null);
+  };
   const stepModel = comp.step?.bind(comp);
   comp.step = (dt: number, ctx: SimStepContext): void => {
+    stepped = true;
     stepModel?.(dt, ctx);
     cut.update(dt, safeCtx(ctx));
   };
