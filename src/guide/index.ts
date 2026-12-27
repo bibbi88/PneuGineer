@@ -4,6 +4,7 @@ import { ACTUATOR_DETAILS } from './details/actuators';
 import { BASICS_DETAILS, GLOSSARY_ENTRY, STUDY_ENTRIES } from './details/basics';
 import { ELECTRICAL_DETAILS } from './details/electrical';
 import { LOGIC_AND_FLOW_DETAILS } from './details/logicAndFlow';
+import { MORE_DETAILS } from './details/more';
 import { VALVE_DETAILS } from './details/valves';
 import { ELECTRICAL_ENTRIES } from './electrical';
 import { LOGIC_AND_FLOW_ENTRIES } from './logicAndFlow';
@@ -24,13 +25,26 @@ export const GUIDE_ENTRIES: GuideEntry[] = [
 ];
 
 /** What the in-depth reading adds, by page id. The glossary is the same in both. */
-export const GUIDE_DETAILS: Readonly<Record<string, GuideDetails>> = {
+const BASE_DETAILS: Readonly<Record<string, GuideDetails>> = {
   ...BASICS_DETAILS,
   ...ACTUATOR_DETAILS,
   ...VALVE_DETAILS,
   ...LOGIC_AND_FLOW_DETAILS,
   ...ELECTRICAL_DETAILS,
 };
+
+export const GUIDE_DETAILS: Readonly<Record<string, GuideDetails>> = Object.fromEntries(
+  [...new Set([...Object.keys(BASE_DETAILS), ...Object.keys(MORE_DETAILS)])].map((id) => {
+    const parts = [BASE_DETAILS[id], MORE_DETAILS[id]];
+    return [
+      id,
+      {
+        sections: parts.flatMap((part) => part?.sections ?? []),
+        questions: parts.flatMap((part) => part?.questions ?? []),
+      },
+    ];
+  }),
+);
 
 /** The longer pages' sections that the introduction keeps; the others wait for the in-depth
  * reading. On the valves' pages the set-up tells about the alternatives. */

@@ -176,7 +176,9 @@ describe('the guide’s window', () => {
     depthBtn('In depth')?.click();
     expect(pageTitle()).toBe('5/2 valve');
     expect(guide()?.textContent).toContain('What a pilot is');
-    expect(document.querySelectorAll('.guideQuestion')).toHaveLength(5);
+    expect(document.querySelectorAll('.guideQuestion')).toHaveLength(
+      GUIDE_DETAILS.valve52?.questions.length ?? 0,
+    );
     expect(depthBtn('In depth')?.getAttribute('aria-pressed')).toBe('true');
     closeGuide();
     openComponentGuide('orValve');
