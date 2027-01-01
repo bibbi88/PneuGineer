@@ -9,6 +9,10 @@ import {
   readRevisions,
   savedRevisions,
 } from '../app/drawingInfo';
+import { initDocuments, newDocument } from '../app/documents';
+import { keepOwnLogo } from '../app/ownLogo';
+import { circuitLink, fetchStartCircuit, parseStartLink } from '../app/startLink';
+import type { ComponentFactoryContext } from '../components/registry';
 import { emptyBom } from '../bom/partInfo';
 import { svgToDxf } from '../persistence/exportDxf';
 import { bomRect, rowsLeftOut } from './bomSheet';
@@ -125,5 +129,39 @@ describe('the logo', () => {
   it('is drawn in a DXF on the page frame’s layer', () => {
     renderPageFrame();
     expect(svgToDxf(layer, 1, false)).toContain('PneuGineer');
+  });
+  it('of one’s own is what new projects start with, and opened ones don’t', () => {
+    localStorage.clear();
+    const ctx = {} as ComponentFactoryContext;
+    const view = {
+      getTransform: () => ({ scale: 1, tx: 0, ty: 0 }),
+      setTransform: () => {},
+    } as unknown as ViewportAdapter;
+    initDocuments({ ctx, viewport: view, getName: () => 'x', setName: () => {} }, { fresh: true });
+    newDocument();
+    expect(appState.logo).toBeUndefined();
+    keepOwnLogo(PNG);
+    newDocument();
+    expect(appState.logo).toBe(PNG);
+    newDocument('opened', { schemaVersion: 1, name: 'opened', comps: [], conns: [] });
+    expect(appState.logo).toBeUndefined();
+    keepOwnLogo(undefined);
+    newDocument();
+    expect(appState.logo).toBeUndefined();
+  });
+  it('is in a link only with a page frame to show it', async () => {
+    const file = { schemaVersion: 1, name: 'x', logo: PNG, comps: [], conns: [] } as const;
+    const inLink = async (size: 'none' | 'a4'): Promise<unknown> => {
+      const url = await circuitLink({
+        ...file,
+        comps: [],
+        conns: [],
+        pageFrame: { size, x: 0, y: 0 },
+      });
+      const start = parseStartLink(new URL(url).search, new URL(url).hash);
+      return (await fetchStartCircuit(start.circuit!)).logo;
+    };
+    expect(await inLink('a4')).toBe(PNG);
+    expect(await inLink('none')).toBeUndefined();
   });
 });

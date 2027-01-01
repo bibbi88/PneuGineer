@@ -115,6 +115,12 @@ export async function fetchStartCircuit(c: StartCircuit): Promise<ProjectFileV1>
   }
 }
 
+/** Without a logo that no page frame shows: it would only make the link long. */
+function forLink(file: ProjectFileV1): ProjectFileV1 {
+  if (file.pageFrame && file.pageFrame.size !== 'none') return file;
+  return { ...file, logo: undefined };
+}
+
 /** A link to `file` itself, on this page's address (or the public app, from the desktop app). */
 export async function circuitLink(
   file: ProjectFileV1,
@@ -127,7 +133,7 @@ export async function circuitLink(
     ...(opts.present ? ['present'] : []),
     ...(opts.run ? ['run'] : []),
     ...(opts.cutaway ? ['cutaway'] : []),
-    `circuit=${await encodeCircuit(file)}`,
+    `circuit=${await encodeCircuit(forLink(file))}`,
   ];
   url.hash = parts.join('&');
   return url.toString();

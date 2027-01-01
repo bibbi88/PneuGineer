@@ -165,7 +165,8 @@ const TIP_SECTIONS: TipSection[] = [
         'appear on the sheet’s title block.',
       'The page frame (None/A4/A3) draws a sheet outline with that title block, centered on the ' +
         'current diagram when picked - a visual guide only, not a hard boundary.',
-      'Beside the title block there is room for a logo: double-click it to choose your own, or ' +
+      'Beside the title block there is room for a logo: double-click it to choose your own, which new ' +
+        'projects then start with, or ' +
         'right-click it to have none. Revisions… under Project info keeps the drawing’s ' +
         'revisions; their table is in the sheet’s top right corner, and can be dragged elsewhere ' +
         'and made wider by its sides. The title block shows the latest.',

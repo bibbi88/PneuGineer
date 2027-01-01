@@ -57,6 +57,7 @@ import { setPageFrameSize, renderPageFrame, type PageFrameSize } from './pageFra
 import { openRevisionsWindow } from './revisionsWindow';
 import { chooseLogo, setLogo } from './titleLogo';
 import { NO_LOGO } from '../app/drawingInfo';
+import { keepOwnLogo, ownLogo } from '../app/ownLogo';
 import { ONE_WAY_FLOW_CONTROL_VALVE_TYPE } from '../components/oneWayFlowControlValve';
 import { THROTTLE_VALVE_TYPE } from '../components/throttleValve';
 import { PRESSURE_REDUCING_VALVE_TYPE } from '../components/pressureReducingValve';
@@ -1382,16 +1383,29 @@ function renderSheetExtras(container: HTMLElement): void {
 
   if (appState.pageFrameSize !== 'none') {
     const logo = document.createElement('select');
-    const own = appState.logo !== undefined && appState.logo !== NO_LOGO;
+    const picture = appState.logo === NO_LOGO ? undefined : appState.logo;
+    const mine = ownLogo();
     logo.append(new Option('PneuGineer', ''));
-    if (own) logo.append(new Option('Your own', 'own'));
+    if (mine) logo.append(new Option('Your own', mine));
+    // One that came with the file, or that new projects aren't to have.
+    if (picture && picture !== mine) logo.append(new Option('This project’s', picture));
     logo.append(new Option('None', NO_LOGO));
-    logo.value = own ? 'own' : (appState.logo ?? '');
+    logo.value = appState.logo ?? '';
     logo.addEventListener('change', () => setLogo(logo.value || undefined));
     container.append(
       row('Logo', logo),
       button('Choose logo…', () => void chooseLogo()),
     );
+    if (picture) {
+      const keep = document.createElement('input');
+      keep.type = 'checkbox';
+      keep.checked = picture === mine;
+      keep.addEventListener('change', () => {
+        keepOwnLogo(keep.checked ? picture : undefined);
+        appState.markDirty();
+      });
+      container.append(row('Use logo for new projects', keep));
+    }
 
     const show = document.createElement('input');
     show.type = 'checkbox';

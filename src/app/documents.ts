@@ -18,6 +18,7 @@ import {
   type HistoryState,
 } from '../history/historyStore';
 import { appState } from './AppState';
+import { ownLogo } from './ownLogo';
 import { isEditLocked, setEditLocked } from './modes';
 import { stopSimulation } from '../sim/stopSimulation';
 import { getSettings } from './settings';
@@ -104,7 +105,14 @@ function newId(): string {
 }
 
 function emptyFile(name: string): ProjectFileV1 {
-  return { schemaVersion: CURRENT_SCHEMA_VERSION, name, comps: [], conns: [] };
+  const logo = ownLogo();
+  return {
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    name,
+    ...(logo ? { logo } : {}),
+    comps: [],
+    conns: [],
+  };
 }
 
 /** "Circuit 2", "Circuit 3"... - the first number no open document is named with yet. */
@@ -307,6 +315,8 @@ export function initDocuments(
     notify();
     return true;
   }
+  // The first circuit there is, which starts as any new one does.
+  if (appState.components.length === 0) appState.logo ??= ownLogo();
   docs = [{ id: newId(), name: d.getName(), file: serializeProject(d.getName()) }];
   activeId = docs[0]!.id;
   seedHistory(d.getName());

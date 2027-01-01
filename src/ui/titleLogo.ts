@@ -1,9 +1,11 @@
 import { appState } from '../app/AppState';
 import { NO_LOGO } from '../app/drawingInfo';
+import { keepOwnLogo } from '../app/ownLogo';
 import { createSvgEl } from '../components/shared/svgHelpers';
 import { choosePictureFile, loadPictureFile } from '../interaction/pictures';
 import { BRAND_COLOR, MARK } from './brandMark';
 import type { Rect } from './sheetTable';
+import { showToast } from './toast';
 
 /** The logo beside the title block: PneuGineer's, or a picture of the user's own. */
 
@@ -68,12 +70,19 @@ export function setLogo(logo: string | undefined): void {
   appState.markDirty();
 }
 
-/** Lets the user pick a picture for the logo. */
+/** Lets the user pick a picture for the logo, which new projects then have as well. */
 export async function chooseLogo(): Promise<void> {
   const file = await choosePictureFile();
   if (!file) return;
   try {
-    setLogo((await loadPictureFile(file, MAX_SIDE)).src);
+    const { src } = await loadPictureFile(file, MAX_SIDE);
+    const kept = keepOwnLogo(src);
+    setLogo(src);
+    showToast(
+      kept
+        ? 'New projects start with this logo too'
+        : 'The browser couldn’t remember the logo: it is in this project only',
+    );
   } catch {
     window.alert(`Couldn't read ${file.name} as a picture.`);
   }

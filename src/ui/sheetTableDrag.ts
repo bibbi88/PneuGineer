@@ -1,5 +1,6 @@
 import { appState } from '../app/AppState';
 import { NO_LOGO, type TablePlace, type TableSettings } from '../app/drawingInfo';
+import { ownLogo } from '../app/ownLogo';
 import { canEdit } from '../app/modes';
 import { showContextMenu } from '../interaction/contextMenu';
 import { bomHome, bomRect } from './bomSheet';
@@ -167,8 +168,12 @@ export function initSheetTableDrag(
       e.preventDefault();
       e.stopPropagation();
       if (!table) {
+        const mine = ownLogo();
         showContextMenu(e.clientX, e.clientY, [
           { label: 'Choose logo…', onClick: () => void chooseLogo() },
+          ...(mine && mine !== appState.logo
+            ? [{ label: 'Your own logo', onClick: () => setLogo(mine) }]
+            : []),
           ...(appState.logo
             ? [{ label: 'PneuGineer logo', onClick: () => setLogo(undefined) }]
             : []),
