@@ -69,8 +69,10 @@ export interface ProjectFileV1 {
   bom?: BomSettings;
   /** The drawing's revisions. Omitted: none. */
   revisions?: Revisions;
-  /** The logo beside the title block: 'none', or a picture as a data URL. Omitted: PneuGineer's. */
+  /** The logo beside the title block: a picture as a data URL. Omitted: PneuGineer's. */
   logo?: string;
+  /** No logo there. */
+  hideLogo?: boolean;
   /** A random per-browser ID (see app/deviceId.ts) - not shown anywhere in the app's own UI, just
    * carried in the saved file itself. `os` (origin) is stamped on this project's very first save
    * and frozen from then on; `LS` (last saved) is overwritten each time it's saved to a file.

@@ -6,7 +6,7 @@ import { bomRect, drawBomTable, rowsLeftOut } from './bomSheet';
 import type { ProjectBarRefs } from './projectBar';
 import { drawRevisions, revisionRect } from './revisionSheet';
 import type { Rect, Sheet } from './sheetTable';
-import { drawLogo, hasLogo, LOGO_W } from './titleLogo';
+import { drawLogo, LOGO_W } from './titleLogo';
 import type { ViewportAdapter } from './viewport';
 
 export type PageFrameSize = 'none' | 'a4' | 'a3';
@@ -103,7 +103,7 @@ export function sheetNow(): Sheet | null {
       y: b.minY,
       w: b.maxX - b.minX,
       h: b.maxY - b.minY,
-      titleW: TITLE_BLOCK_W + (hasLogo() ? LOGO_W : 0),
+      titleW: TITLE_BLOCK_W + (appState.showLogo ? LOGO_W : 0),
       titleH: titleRows().length * TITLE_ROW_H,
     }
   );
@@ -111,7 +111,7 @@ export function sheetNow(): Sheet | null {
 
 /** The logo's cell, left of the title block. */
 export function logoRect(sheet: Sheet): Rect | null {
-  if (!hasLogo()) return null;
+  if (!appState.showLogo) return null;
   return {
     x: sheet.x + sheet.w - sheet.titleW,
     y: sheet.y + sheet.h - sheet.titleH,

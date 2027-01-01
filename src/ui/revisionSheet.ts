@@ -1,6 +1,6 @@
 import { appState } from '../app/AppState';
 import { cleanRevision, type Revision, type TablePlace } from '../app/drawingInfo';
-import { drawTable, layOutTable, type Rect, type Sheet, type TableColumn } from './sheetTable';
+import { drawTable, layOutTable, type Sheet, type TableBox, type TableColumn } from './sheetTable';
 
 /** The revision table on the page frame: in its top right corner, the newest at the end - or
  * wherever the user has put it. */
@@ -27,7 +27,7 @@ const layOut = (sheet: Sheet) =>
   });
 
 /** Where it is drawn on the sheet, if it is. */
-export const revisionRect = (sheet: Sheet): Rect | null =>
+export const revisionRect = (sheet: Sheet): TableBox | null =>
   appState.revisions.show ? layOut(sheet) : null;
 
 export function drawRevisions(layer: SVGElement, sheet: Sheet): void {

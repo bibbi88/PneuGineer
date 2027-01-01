@@ -4,7 +4,6 @@ import {
   cleanRevision,
   nextRevision,
   noRevisions,
-  NO_LOGO,
   readLogo,
   readRevisions,
   savedRevisions,
@@ -18,6 +17,8 @@ import { svgToDxf } from '../persistence/exportDxf';
 import { bomRect, rowsLeftOut } from './bomSheet';
 import { initPageFrame, renderPageFrame } from './pageFrame';
 import { revisionRect } from './revisionSheet';
+import { setLogoShown } from './titleLogo';
+import { serializeProject } from '../persistence/project';
 import { addRevision } from './revisionsWindow';
 import type { ViewportAdapter } from './viewport';
 
@@ -32,6 +33,7 @@ beforeEach(() => {
   appState.bom = emptyBom();
   appState.revisions = noRevisions();
   appState.logo = undefined;
+  appState.showLogo = true;
   appState.projectAuthor = 'Jane';
   appState.pageFrameSize = 'a4';
   initPageFrame(
@@ -115,13 +117,12 @@ describe('the logo', () => {
     appState.logo = PNG;
     renderPageFrame();
     expect(layer.querySelector('.pageFrameLogo image')?.getAttribute('href')).toBe(PNG);
-    appState.logo = NO_LOGO;
+    appState.showLogo = false;
     renderPageFrame();
     expect(layer.querySelector('.pageFrameLogo')).toBeNull();
   });
   it('is only ever a picture within the file', () => {
     expect(readLogo(PNG)).toBe(PNG);
-    expect(readLogo(NO_LOGO)).toBe(NO_LOGO);
     for (const bad of [undefined, 5, 'https://example.com/a.png', 'data:text/html;base64,AAAA']) {
       expect(readLogo(bad)).toBeUndefined();
     }
@@ -148,6 +149,13 @@ describe('the logo', () => {
     keepOwnLogo(undefined);
     newDocument();
     expect(appState.logo).toBeUndefined();
+    expect(appState.showLogo).toBe(true);
+    setLogoShown(false);
+    newDocument();
+    expect(appState.showLogo).toBe(false);
+    expect(serializeProject('x').hideLogo).toBe(true);
+    newDocument('opened', { schemaVersion: 1, name: 'opened', comps: [], conns: [] });
+    expect(appState.showLogo).toBe(true);
   });
   it('is in a link only with a page frame to show it', async () => {
     const file = { schemaVersion: 1, name: 'x', logo: PNG, comps: [], conns: [] } as const;

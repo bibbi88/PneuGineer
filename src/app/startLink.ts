@@ -115,9 +115,9 @@ export async function fetchStartCircuit(c: StartCircuit): Promise<ProjectFileV1>
   }
 }
 
-/** Without a logo that no page frame shows: it would only make the link long. */
+/** Without a logo that isn't shown: it would only make the link long. */
 function forLink(file: ProjectFileV1): ProjectFileV1 {
-  if (file.pageFrame && file.pageFrame.size !== 'none') return file;
+  if (file.pageFrame && file.pageFrame.size !== 'none' && !file.hideLogo) return file;
   return { ...file, logo: undefined };
 }
 

@@ -8,6 +8,7 @@ import {
   placeTable,
   type Rect,
   type Sheet,
+  type TableBox,
   type TableColumn,
   type TableLayout,
 } from './sheetTable';
@@ -52,7 +53,7 @@ function layOut(sheet: Sheet): TableLayout<BomRow> | null {
 export const rowsLeftOut = (sheet: Sheet): number => layOut(sheet)?.left ?? 0;
 
 /** Where the list is on the sheet, if there is anything in it. */
-export const bomRect = (sheet: Sheet): Rect | null => layOut(sheet);
+export const bomRect = (sheet: Sheet): TableBox | null => layOut(sheet);
 
 export const placeAt = (sheet: Sheet, r: Rect): TablePlace | undefined =>
   placeTable(sheet, r, bomHome(sheet));

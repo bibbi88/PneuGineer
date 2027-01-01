@@ -35,6 +35,7 @@ class AppState {
   /** The drawing's revisions and the logo beside its title block. Saved with the project. */
   revisions: Revisions = noRevisions();
   logo: Logo = undefined;
+  showLogo = true;
   /** A random per-browser ID (see app/deviceId.ts) - null until the project's first save, then
    * frozen from then on regardless of which browser saves it later (see persistence/project.ts's
    * own serializeProject doc for exactly where that "only ever set once" happens). Not shown

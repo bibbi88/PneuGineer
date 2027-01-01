@@ -204,7 +204,11 @@ export function renderBomSettings(container: HTMLElement): void {
   container.append(showRow);
   if (bomIsShown()) {
     container.append(
-      el('p', 'inspectorHint', 'Drag the table to move it, or its sides to change its width.'),
+      el(
+        'p',
+        'inspectorHint',
+        'Drag the table to move it, and its sides or the lines between its columns to change widths.',
+      ),
     );
   }
   const balloons = el('input');

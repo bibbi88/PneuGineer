@@ -83,8 +83,9 @@ const TIP_SECTIONS: TipSection[] = [
       'For a bill of materials, fill in the manufacturer and order code under Part in the ' +
         'inspector - or click a hose for its size and length. Bill of materials… under Project ' +
         'info opens the whole list for editing, and Show bill of materials draws it on the page ' +
-        'frame above the title block: drag the table to move it, or its sides to change its ' +
-        'width, and right-click it to put it back. Show balloons puts the list’s numbers in the ' +
+        'frame above the title block: drag the table to move it, and its sides or the ' +
+        'lines between its columns to change widths (double-click a line to fit the text), and ' +
+        'right-click it to put it back. Show balloons puts the list’s numbers in the ' +
         'diagram: choose in the list which parts have one, drag a balloon to move it, ' +
         'right-click it to hide it. They show only together with the table. Export in the list saves it as PDF or CSV, or copies it for a spreadsheet.',
       'Parts lists… in the bill of materials imports your own lists of articles from CSV files, ' +
@@ -167,7 +168,7 @@ const TIP_SECTIONS: TipSection[] = [
         'current diagram when picked - a visual guide only, not a hard boundary.',
       'Beside the title block there is room for a logo: double-click it to choose your own, which new ' +
         'projects then start with, or ' +
-        'right-click it to have none. Revisions… under Project info keeps the drawing’s ' +
+        'switch off Show logo under Project info to have none. Revisions… under Project info keeps the drawing’s ' +
         'revisions; their table is in the sheet’s top right corner, and can be dragged elsewhere ' +
         'and made wider by its sides. The title block shows the latest.',
     ],

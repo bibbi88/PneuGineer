@@ -1,5 +1,5 @@
 import { appState } from '../app/AppState';
-import { NO_LOGO, type TablePlace, type TableSettings } from '../app/drawingInfo';
+import type { TablePlace, TableSettings } from '../app/drawingInfo';
 import { ownLogo } from '../app/ownLogo';
 import { canEdit } from '../app/modes';
 import { showContextMenu } from '../interaction/contextMenu';
@@ -8,19 +8,29 @@ import { openBomWindow } from './bomWindow';
 import { logoRect, renderPageFrame, sheetNow } from './pageFrame';
 import { REVISIONS_HOME, revisionRect } from './revisionSheet';
 import { openRevisionsWindow } from './revisionsWindow';
-import { placeTable, type Rect, type Sheet } from './sheetTable';
-import { chooseLogo, setLogo } from './titleLogo';
+import {
+  fitColumn,
+  moveColumnSide,
+  placeTable,
+  stretchColumns,
+  type Rect,
+  type Sheet,
+  type TableBox,
+} from './sheetTable';
+import { chooseLogo, setLogo, setLogoShown } from './titleLogo';
 import type { ViewportAdapter } from './viewport';
 
-/** Moving the tables on the page frame, and changing their width by their sides; and the menus
- * of the tables and the logo. */
+/** Moving the tables on the page frame, and changing their width by their sides and that of
+ * their columns by the lines between them; and the menus of the tables and the logo. */
 
 /** How near a side takes hold of it, px on the screen. */
 const SIDE = 7;
+/** Of that, how near the line between two columns. */
+const COLUMN_SHARE = 0.7;
 
 interface SheetTable {
   settings(): TableSettings;
-  rect(sheet: Sheet): Rect | null;
+  rect(sheet: Sheet): TableBox | null;
   home(sheet: Sheet): TablePlace;
   homeLabel: string;
   editLabel: string;
@@ -49,9 +59,10 @@ const TABLES: SheetTable[] = [
 
 interface Hold {
   table: SheetTable;
-  grip: 'move' | 'left' | 'right';
+  /** What is taken hold of: the whole, a side, or the right side of the nth column. */
+  grip: 'move' | 'left' | 'right' | number;
   sheet: Sheet;
-  rect: Rect;
+  rect: TableBox;
 }
 
 /** The tables lie under the layers of the diagram, so the presses on the empty canvas that fall
@@ -78,7 +89,15 @@ export function initSheetTableDrag(
       if (!r || p.y < r.y || p.y > r.y + r.h || p.x < r.x - side || p.x > r.x + r.w + side) {
         continue;
       }
-      const grip = p.x <= r.x + side ? 'left' : p.x >= r.x + r.w - side ? 'right' : 'move';
+      let grip: Hold['grip'] =
+        p.x <= r.x + side ? 'left' : p.x >= r.x + r.w - side ? 'right' : 'move';
+      if (grip === 'move') {
+        let x = r.x;
+        r.columns.slice(0, -1).forEach((c, n) => {
+          x += c.w;
+          if (Math.abs(p.x - x) <= side * COLUMN_SHARE) grip = n;
+        });
+      }
       return { table, grip, sheet, rect: r };
     }
     return null;
@@ -97,7 +116,7 @@ export function initSheetTableDrag(
     if (dragging) return;
     const grip = e.buttons === 0 ? holdAt(e)?.grip : undefined;
     workspaceEl.classList.toggle('overSheetTable', grip === 'move');
-    workspaceEl.classList.toggle('overSheetTableSide', grip === 'left' || grip === 'right');
+    workspaceEl.classList.toggle('overSheetTableSide', grip !== undefined && grip !== 'move');
   });
 
   const onPress = (e: MouseEvent): void => {
@@ -110,6 +129,7 @@ export function initSheetTableDrag(
     e.stopPropagation();
     // A field being typed in is done with.
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    const ownColumns = table.settings().columns !== undefined;
     const start = viewport.clientToWorld(e.clientX, e.clientY);
 
     const onMove = (ev: MouseEvent): void => {
@@ -122,6 +142,12 @@ export function initSheetTableDrag(
       if (grip === 'move') {
         to.x += dx;
         to.y += p.y - start.y;
+      } else if (typeof grip === 'number') {
+        settings.columns = moveColumnSide(sheet, from, grip, dx);
+        delete settings.width;
+        to.w = table.rect(sheet)?.w ?? from.w;
+        // Its left side stays where it is, or its right side against the edge of the sheet.
+        to.x = Math.min(from.x, sheet.x + sheet.w - to.w);
       } else {
         const end = from.x + from.w;
         // To the sheet's edge at most; the layout holds the least width.
@@ -129,7 +155,8 @@ export function initSheetTableDrag(
           grip === 'left'
             ? Math.min(from.w - dx, end - sheet.x)
             : Math.min(from.w + dx, sheet.x + sheet.w - from.x);
-        settings.width = Math.max(1, Math.round(wide));
+        if (ownColumns) settings.columns = stretchColumns(from, wide);
+        else settings.width = Math.max(1, Math.round(wide));
         to.w = table.rect(sheet)?.w ?? from.w;
         // The other side stays where it is.
         if (grip === 'left') to.x = end - to.w;
@@ -154,7 +181,18 @@ export function initSheetTableDrag(
       const hold = holdAt(e);
       if (!hold && !onLogo(e)) return;
       e.stopPropagation();
-      if (hold) hold.table.edit();
+      if (typeof hold?.grip === 'number') {
+        // As in a spreadsheet: the column takes the width of its longest text.
+        const { table, grip, sheet, rect: from } = hold;
+        const settings = table.settings();
+        settings.columns = fitColumn(from, grip);
+        delete settings.width;
+        const w = table.rect(sheet)?.w ?? from.w;
+        const atEdge = sheet.x + sheet.w - from.x - from.w < 1;
+        const x = atEdge ? from.x + from.w - w : Math.min(from.x, sheet.x + sheet.w - w);
+        settings.place = placeTable(sheet, { ...from, x, w }, table.home(sheet));
+        appState.markDirty();
+      } else if (hold) hold.table.edit();
       else void chooseLogo();
     },
     true,
@@ -177,7 +215,7 @@ export function initSheetTableDrag(
           ...(appState.logo
             ? [{ label: 'PneuGineer logo', onClick: () => setLogo(undefined) }]
             : []),
-          { label: 'No logo', onClick: () => setLogo(NO_LOGO) },
+          { label: 'Hide the logo', onClick: () => setLogoShown(false) },
         ]);
         return;
       }
@@ -191,8 +229,16 @@ export function initSheetTableDrag(
         ...(settings.place
           ? [{ label: table.homeLabel, onClick: change(() => delete settings.place) }]
           : []),
-        ...(settings.width
-          ? [{ label: 'Automatic width', onClick: change(() => delete settings.width) }]
+        ...(settings.width || settings.columns
+          ? [
+              {
+                label: 'Automatic widths',
+                onClick: change(() => {
+                  delete settings.width;
+                  delete settings.columns;
+                }),
+              },
+            ]
           : []),
         { label: 'Hide the table', onClick: change(() => (settings.show = false)) },
       ]);

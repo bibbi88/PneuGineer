@@ -18,7 +18,7 @@ import {
   type HistoryState,
 } from '../history/historyStore';
 import { appState } from './AppState';
-import { ownLogo } from './ownLogo';
+import { ownLogo, startsWithoutLogo } from './ownLogo';
 import { isEditLocked, setEditLocked } from './modes';
 import { stopSimulation } from '../sim/stopSimulation';
 import { getSettings } from './settings';
@@ -110,6 +110,7 @@ function emptyFile(name: string): ProjectFileV1 {
     schemaVersion: CURRENT_SCHEMA_VERSION,
     name,
     ...(logo ? { logo } : {}),
+    ...(startsWithoutLogo() ? { hideLogo: true } : {}),
     comps: [],
     conns: [],
   };
@@ -316,7 +317,10 @@ export function initDocuments(
     return true;
   }
   // The first circuit there is, which starts as any new one does.
-  if (appState.components.length === 0) appState.logo ??= ownLogo();
+  if (appState.components.length === 0) {
+    appState.logo ??= ownLogo();
+    if (startsWithoutLogo()) appState.showLogo = false;
+  }
   docs = [{ id: newId(), name: d.getName(), file: serializeProject(d.getName()) }];
   activeId = docs[0]!.id;
   seedHistory(d.getName());

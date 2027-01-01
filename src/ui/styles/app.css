@@ -4352,3 +4352,47 @@ body.themeDark .workspace textarea {
 .bomCheck:has(input:disabled) {
   opacity: 0.5;
 }
+
+/* Columns set by hand (ui/columnResize.ts). */
+.bomTable th {
+  position: relative;
+}
+
+.columnResize {
+  position: absolute;
+  top: 0;
+  right: -4px;
+  bottom: 0;
+  z-index: 1;
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.columnResize::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  left: 4px;
+  width: 1px;
+  background: var(--line);
+}
+
+.columnResize:hover::after {
+  background: var(--brand);
+}
+
+.bomTable--sized {
+  min-width: 0;
+  table-layout: fixed;
+}
+
+.bomTable--sized th {
+  overflow: clip;
+  overflow-clip-margin: 5px;
+}
+
+.bomTable--sized .bomField {
+  min-width: 0;
+}

@@ -121,6 +121,7 @@ export function savedBom(bom: BomSettings): BomSettings | undefined {
     bom.show ||
     bom.place ||
     bom.width ||
+    bom.columns ||
     bom.balloons ||
     bom.hoses !== 'each' ||
     bom.silencer ||

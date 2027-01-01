@@ -1,6 +1,5 @@
 import { appState } from '../app/AppState';
-import { NO_LOGO } from '../app/drawingInfo';
-import { keepOwnLogo } from '../app/ownLogo';
+import { keepOwnLogo, keepWithoutLogo } from '../app/ownLogo';
 import { createSvgEl } from '../components/shared/svgHelpers';
 import { choosePictureFile, loadPictureFile } from '../interaction/pictures';
 import { BRAND_COLOR, MARK } from './brandMark';
@@ -13,8 +12,6 @@ export const LOGO_W = 160;
 const MARGIN = 12;
 /** Longest side it is kept at, px: sharp in print, and light in the project file. */
 const MAX_SIDE = 640;
-
-export const hasLogo = (): boolean => appState.logo !== NO_LOGO;
 
 /** Draws the cell `r` with the logo in it. With attributes only, so that it is the same in an
  * exported file. */
@@ -63,6 +60,13 @@ export function drawLogo(layer: SVGElement, r: Rect): void {
     g.append(mark, name);
   }
   layer.append(g);
+}
+
+/** Shows the logo or not, here and in new projects. */
+export function setLogoShown(shown: boolean): void {
+  appState.showLogo = shown;
+  keepWithoutLogo(!shown);
+  appState.markDirty();
 }
 
 export function setLogo(logo: string | undefined): void {

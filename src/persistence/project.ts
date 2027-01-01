@@ -71,6 +71,7 @@ export function serializeProject(name: string): ProjectFileV1 {
     ...(bom ? { bom } : {}),
     ...(revisions ? { revisions } : {}),
     ...(appState.logo ? { logo: appState.logo } : {}),
+    ...(appState.showLogo ? {} : { hideLogo: true }),
     ...(serializeDiagrams() ? { diagrams: serializeDiagrams() } : {}),
     comps: appState.components.map((c) => ({
       id: c.id,
@@ -161,6 +162,7 @@ function loadProjectUnchecked(
     appState.bom = readBom(file.bom);
     appState.revisions = readRevisions(file.revisions);
     appState.logo = readLogo(file.logo);
+    appState.showLogo = file.hideLogo !== true && file.logo !== 'none';
     appState.projectOriginDeviceId = file.os ?? file.origin ?? null;
     appState.projectLastSavedDeviceId = file.LS ?? file.lastSaved ?? null;
     applyTimestamps(file);
@@ -244,6 +246,7 @@ export function projectSignature(file: ProjectFileV1): string {
     ...(file.bom ? { bom: file.bom } : {}),
     ...(file.revisions ? { revisions: file.revisions } : {}),
     ...(file.logo ? { logo: file.logo } : {}),
+    ...(file.hideLogo ? { hideLogo: true } : {}),
     // Components referred to by their place in the file, as the wires are.
     diagrams: JSON.stringify(file.diagrams ?? null, (k, v: unknown) =>
       k === 'compId' && typeof v === 'number' ? index.get(v) : v,

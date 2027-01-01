@@ -15,6 +15,9 @@ export interface TableSettings {
   show: boolean;
   place?: TablePlace;
   width?: number;
+  /** The widths of its columns, by their headings, once one of them has been changed: the
+   * table is then as wide as they are together. */
+  columns?: Record<string, number>;
 }
 
 export const REVISION_KEYS = ['rev', 'date', 'description', 'by', 'approved'] as const;
@@ -27,16 +30,15 @@ export interface Revisions extends TableSettings {
   rows: Revision[];
 }
 
-/** The logo in the title block: PneuGineer's own (undefined), none, or a picture as a data URL. */
+/** The logo in the title block: PneuGineer's own (undefined), or a picture as a data URL. */
 export type Logo = string | undefined;
-export const NO_LOGO = 'none';
 
 const MAX_ROWS = 500;
 const MAX_TEXT = 300;
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 
-export function readPlacing(raw: Record<string, unknown>): Pick<TableSettings, 'place' | 'width'> {
-  const out: Pick<TableSettings, 'place' | 'width'> = {};
+export function readPlacing(raw: Record<string, unknown>): Omit<TableSettings, 'show'> {
+  const out: Omit<TableSettings, 'show'> = {};
   if (isObject(raw.place)) {
     const { top, left, dx, dy } = raw.place;
     if (typeof dx === 'number' && typeof dy === 'number' && Number.isFinite(dx + dy)) {
@@ -45,6 +47,12 @@ export function readPlacing(raw: Record<string, unknown>): Pick<TableSettings, '
   }
   if (typeof raw.width === 'number' && raw.width > 0 && Number.isFinite(raw.width)) {
     out.width = raw.width;
+  }
+  if (isObject(raw.columns)) {
+    const columns = Object.entries(raw.columns)
+      .slice(0, 20)
+      .filter((e): e is [string, number] => Number.isFinite(e[1]) && Number(e[1]) > 0);
+    if (columns.length > 0) out.columns = Object.fromEntries(columns);
   }
   return out;
 }
@@ -77,11 +85,12 @@ export function readRevisions(raw: unknown): Revisions {
 
 /** For the project file: nothing at all while there are none. */
 export function savedRevisions(r: Revisions): Revisions | undefined {
-  return r.show || r.rows.length > 0 || r.place || r.width ? structuredClone(r) : undefined;
+  return r.show || r.rows.length > 0 || r.place || r.width || r.columns
+    ? structuredClone(r)
+    : undefined;
 }
 
 export function readLogo(raw: unknown): Logo {
-  if (raw === NO_LOGO) return NO_LOGO;
   return typeof raw === 'string' && /^data:image\/(png|jpeg);base64,[\w+/=]+$/.test(raw)
     ? raw
     : undefined;

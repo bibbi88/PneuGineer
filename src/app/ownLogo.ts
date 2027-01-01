@@ -1,26 +1,34 @@
-import { NO_LOGO, readLogo } from './drawingInfo';
+import { readLogo } from './drawingInfo';
 
-/** The user's own logo, which new projects start with. Kept in this browser only; a project has
- * its own copy, so a file opened later looks as it did when it was saved. */
+/** The logo that new projects start with: the user's own, or none at all. Kept in this browser
+ * only; a project has its own copy, so a file opened later looks as it did when it was saved. */
 
 const KEY = 'pneugineer.logo';
+const HIDDEN_KEY = 'pneugineer.logoHidden';
 
-export function ownLogo(): string | undefined {
+function read(key: string): string | null {
   try {
-    const logo = readLogo(localStorage.getItem(KEY));
-    return logo === NO_LOGO ? undefined : logo;
+    return localStorage.getItem(key);
   } catch {
-    return undefined;
+    return null;
   }
 }
 
-/** Keeps `logo` for new projects, or none with undefined. Whether that worked. */
-export function keepOwnLogo(logo: string | undefined): boolean {
+/** Keeps `value`, or nothing with undefined. Whether that worked. */
+function keep(key: string, value: string | undefined): boolean {
   try {
-    if (logo === undefined) localStorage.removeItem(KEY);
-    else localStorage.setItem(KEY, logo);
+    if (value === undefined) localStorage.removeItem(key);
+    else localStorage.setItem(key, value);
     return true;
   } catch {
     return false;
   }
 }
+
+export const ownLogo = (): string | undefined => readLogo(read(KEY));
+export const keepOwnLogo = (logo: string | undefined): boolean => keep(KEY, logo);
+
+/** Whether new projects have no logo, as the last choice was. */
+export const startsWithoutLogo = (): boolean => read(HIDDEN_KEY) === '1';
+export const keepWithoutLogo = (hidden: boolean): boolean =>
+  keep(HIDDEN_KEY, hidden ? '1' : undefined);

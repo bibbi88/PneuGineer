@@ -55,8 +55,7 @@ import { getSelectedComponents, onSelectionChange } from '../interaction/selecti
 import { redrawAllConnections } from '../wires/connection';
 import { setPageFrameSize, renderPageFrame, type PageFrameSize } from './pageFrame';
 import { openRevisionsWindow } from './revisionsWindow';
-import { chooseLogo, setLogo } from './titleLogo';
-import { NO_LOGO } from '../app/drawingInfo';
+import { chooseLogo, setLogo, setLogoShown } from './titleLogo';
 import { keepOwnLogo, ownLogo } from '../app/ownLogo';
 import { ONE_WAY_FLOW_CONTROL_VALVE_TYPE } from '../components/oneWayFlowControlValve';
 import { THROTTLE_VALVE_TYPE } from '../components/throttleValve';
@@ -1382,29 +1381,35 @@ function renderSheetExtras(container: HTMLElement): void {
   };
 
   if (appState.pageFrameSize !== 'none') {
-    const logo = document.createElement('select');
-    const picture = appState.logo === NO_LOGO ? undefined : appState.logo;
-    const mine = ownLogo();
-    logo.append(new Option('PneuGineer', ''));
-    if (mine) logo.append(new Option('Your own', mine));
-    // One that came with the file, or that new projects aren't to have.
-    if (picture && picture !== mine) logo.append(new Option('This project’s', picture));
-    logo.append(new Option('None', NO_LOGO));
-    logo.value = appState.logo ?? '';
-    logo.addEventListener('change', () => setLogo(logo.value || undefined));
-    container.append(
-      row('Logo', logo),
-      button('Choose logo…', () => void chooseLogo()),
-    );
-    if (picture) {
-      const keep = document.createElement('input');
-      keep.type = 'checkbox';
-      keep.checked = picture === mine;
-      keep.addEventListener('change', () => {
-        keepOwnLogo(keep.checked ? picture : undefined);
-        appState.markDirty();
-      });
-      container.append(row('Use logo for new projects', keep));
+    const showLogo = document.createElement('input');
+    showLogo.type = 'checkbox';
+    showLogo.checked = appState.showLogo;
+    showLogo.addEventListener('change', () => setLogoShown(showLogo.checked));
+    container.append(row('Show logo', showLogo));
+    if (appState.showLogo) {
+      const logo = document.createElement('select');
+      const picture = appState.logo;
+      const mine = ownLogo();
+      logo.append(new Option('PneuGineer', ''));
+      if (mine) logo.append(new Option('Your own', mine));
+      // One that came with the file, or that new projects aren't to have.
+      if (picture && picture !== mine) logo.append(new Option('This project’s', picture));
+      logo.value = picture ?? '';
+      logo.addEventListener('change', () => setLogo(logo.value || undefined));
+      container.append(
+        row('Logo', logo),
+        button('Choose logo…', () => void chooseLogo()),
+      );
+      if (picture) {
+        const keep = document.createElement('input');
+        keep.type = 'checkbox';
+        keep.checked = picture === mine;
+        keep.addEventListener('change', () => {
+          keepOwnLogo(keep.checked ? picture : undefined);
+          appState.markDirty();
+        });
+        container.append(row('Use logo for new projects', keep));
+      }
     }
 
     const show = document.createElement('input');

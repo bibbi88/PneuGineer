@@ -12,6 +12,8 @@ const CHAR_W = 6.7;
 const LABEL_H = 44;
 /** The least width of a column of text when the table has been made narrow. */
 const NARROW = 60;
+/** The least a column can be dragged to. */
+export const MIN_COLUMN = 36;
 const SNAP = 14;
 
 export interface Rect {
@@ -54,8 +56,13 @@ export interface TableSpec<Row> {
   more(n: number): string;
 }
 
-export interface TableLayout<Row> extends Rect {
-  columns: Array<TableColumn<Row> & { w: number }>;
+/** Where a table is, and its columns: each with the width its longest text takes. */
+export interface TableBox extends Rect {
+  columns: Array<{ head: string; w: number; fits: number; fixed?: boolean }>;
+}
+
+export interface TableLayout<Row> extends TableBox {
+  columns: Array<TableColumn<Row> & { w: number; fits: number }>;
   shown: Row[];
   /** How many rows there is no room for. */
   left: number;
@@ -79,7 +86,13 @@ export function layOutTable<Row>(sheet: Sheet, spec: TableSpec<Row>): TableLayou
     (c) => Math.max(c.head.length, ...rows.map((r) => c.value(r).length)) * CHAR_W + PAD * 2,
   );
   let widths = used.map((c, i) => clamp(wanted[i]!, c.min, c.max));
-  if (settings.width === undefined) {
+  if (settings.columns) {
+    const own = settings.columns;
+    widths = used.map((c, i) => Math.max(MIN_COLUMN, own[c.head] ?? widths[i]!));
+    // A smaller sheet, or a column more, than they were set for.
+    const over = sum(widths) / sheet.w;
+    if (over > 1) widths = widths.map((w) => w / over);
+  } else if (settings.width === undefined) {
     // Never narrower than the title block.
     const grows = used.findIndex((c) => c.grows);
     widths[grows]! += Math.max(0, sheet.titleW - sum(widths));
@@ -115,7 +128,7 @@ export function layOutTable<Row>(sheet: Sheet, spec: TableSpec<Row>): TableLayou
     y: at.top ? edge : edge - h,
     w,
     h,
-    columns: used.map((c, i) => ({ ...c, w: widths[i]! })),
+    columns: used.map((c, i) => ({ ...c, w: widths[i]!, fits: wanted[i]! })),
     shown,
     left,
     top: at.top,
@@ -147,6 +160,48 @@ export function placeTable(sheet: Sheet, r: Rect, home: TablePlace): TablePlace 
   if (left === home.left && top === home.top && dx === home.dx && dy === home.dy) return undefined;
   return { top, left, dx, dy };
 }
+
+/** The columns of `table` with the right side of the nth moved by `dx`, as in a spreadsheet: that
+ * column changes, and those after it move along. With the table against the right edge of the
+ * sheet they can't, so there the next column gives or takes the room. */
+export function moveColumnSide(
+  sheet: Sheet,
+  table: TableBox,
+  n: number,
+  dx: number,
+): Record<string, number> {
+  const widths = table.columns.map((c) => c.w);
+  const room = sheet.x + sheet.w - table.x - table.w;
+  const [w, next] = [widths[n]!, widths[n + 1]!];
+  if (room < 1) {
+    const d = clamp(dx, Math.min(0, MIN_COLUMN - w), Math.max(0, next - MIN_COLUMN));
+    widths[n] = w + d;
+    widths[n + 1] = next - d;
+  } else {
+    widths[n] = w + clamp(dx, Math.min(0, MIN_COLUMN - w), room);
+  }
+  return named(table, widths);
+}
+
+/** The columns of `table` for it to be `width` wide: the texts share the change. */
+export function stretchColumns(table: TableBox, width: number): Record<string, number> {
+  const fixed = sum(table.columns.map((c) => (c.fixed ? c.w : 0)));
+  const k = Math.max(0, width - fixed) / (table.w - fixed);
+  return named(
+    table,
+    table.columns.map((c) => (c.fixed ? c.w : Math.max(MIN_COLUMN, c.w * k))),
+  );
+}
+
+/** The columns of `table` with the nth just as wide as its longest text. */
+export const fitColumn = (table: TableBox, n: number): Record<string, number> =>
+  named(
+    table,
+    table.columns.map((c, i) => (i === n ? Math.ceil(c.fits) : c.w)),
+  );
+
+const named = (table: TableBox, widths: number[]): Record<string, number> =>
+  Object.fromEntries(table.columns.map((c, i) => [c.head, Math.round(widths[i]! * 10) / 10]));
 
 /** Draws the table into `layer`, from its heading away from the nearer edge of the sheet. Rows
  * that don't fit are counted at its end rather than silently left out. */

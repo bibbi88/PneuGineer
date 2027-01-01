@@ -21,6 +21,7 @@ import { balloonsOn, bomIsShown, rowBalloon, setRowBalloon } from '../bom/balloo
 import { bomAsTable, usesDecimalComma, type TableFormat } from '../bom/bomTable';
 import { saveBomCsv, saveBomPdf } from '../persistence/exportBom';
 import { attachDropdown, type DropdownBuilder } from './dropdownMenu';
+import { makeColumnsResizable } from './columnResize';
 import { createFloatingWindow, el } from './floatingWindow';
 import { createIcon } from './icons';
 import { projectName } from './pageFrame';
@@ -445,6 +446,9 @@ export function openBomWindow(): void {
     ),
   );
   hoses.open = true;
+  makeColumnsResizable(list, 'pneugineer.bomColumns');
+  const hoseTable = hoses.querySelector('table');
+  if (hoseTable) makeColumnsResizable(hoseTable, 'pneugineer.hoseColumns');
 
   const lists = {
     manufacturer: el('datalist'),

@@ -6,6 +6,7 @@ import {
   type Revision,
   type RevisionKey,
 } from '../app/drawingInfo';
+import { makeColumnsResizable } from './columnResize';
 import { createFloatingWindow, el } from './floatingWindow';
 
 /** The drawing's revisions, for editing: the table on the page frame is drawn from them. */
@@ -82,6 +83,7 @@ export function openRevisionsWindow(): void {
     el('thead', '', el('tr', '', ...REVISION_KEYS.map((k) => el('th', '', LABELS[k])), el('th'))),
     body,
   );
+  makeColumnsResizable(table, 'pneugineer.revisionColumns');
   const nothing = el('p', 'bomEmpty', 'No revisions yet. The first one you add is called A.');
   const showLabel = el('label', 'bomCheck', show, 'Show on the page frame');
   win.append(el('div', 'bomBody', el('div', 'bomBar', showLabel, add), table, nothing));
