@@ -268,9 +268,9 @@ describe('on the page frame', () => {
       rows: Array.from({ length: 80 }, (_, i) => ({ qty: 1, description: `Part ${i + 1}` })),
     };
     appState.markDirty();
-    const more = texts().find((t) => /^and \d+ more rows$/.test(t));
+    const more = texts().find((t) => /^and \d+ more rows/.test(t));
     const listed = texts().filter((t) => t.startsWith('Part ')).length;
-    expect(more).toBe(`and ${80 - listed} more rows`);
+    expect(more).toBe(`and ${80 - listed} more rows – see the separate list`);
     const block = frame.querySelector('.pageFrameBom rect')!;
     expect(Number(block.getAttribute('y'))).toBeGreaterThan(
       Number(frame.querySelector('.pageFrameRect')!.getAttribute('y')),

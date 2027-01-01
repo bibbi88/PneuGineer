@@ -1,5 +1,7 @@
 import type { ViewportAdapter } from './viewport';
-import { getPageFrameWorldBounds } from './pageFrame';
+import { buildBom } from '../bom/bom';
+import { bomPdfPages } from '../persistence/exportBom';
+import { bomIsCut, getPageFrameWorldBounds } from './pageFrame';
 import { computeVisibleWorldBounds } from '../interaction/fitViewToBounds';
 import { computeContentBounds } from '../geometry/contentBounds';
 import {
@@ -122,6 +124,17 @@ export function openExportDialog(
     zoomHeading,
     renderExportZoom(zoom, 'Fit to the page (PDF) - images at actual size'),
   );
+
+  // The whole list after the drawing - on from the start where the page frame has no room for it.
+  const listBox = document.createElement('input');
+  listBox.type = 'checkbox';
+  listBox.checked = bomIsCut();
+  if (buildBom().some((r) => r.shown)) {
+    const listRow = document.createElement('label');
+    listRow.className = 'exportManyChoice';
+    listRow.append(listBox, 'Add the bill of materials on its own page (PDF)');
+    dialog.append(listRow);
+  }
 
   const buttonRow = document.createElement('div');
   buttonRow.className = 'exportDialogButtons';
@@ -246,6 +259,7 @@ export function openExportDialog(
       resolveRegion(choice, viewport, workspaceEl),
       paperSelect.value as PdfPaper,
       exportZoom(zoom),
+      listBox.checked ? () => bomPdfPages(name) : undefined,
     );
     close();
   });

@@ -26,7 +26,8 @@ import {
   type ExportRegion,
   type PdfPaper,
 } from '../persistence/exportImage';
-import { getPageFrameWorldBounds } from './pageFrame';
+import { bomIsCut, getPageFrameWorldBounds } from './pageFrame';
+import { bomPdfPages } from '../persistence/exportBom';
 import { exportZoom, renderExportZoom, type ExportZoomState } from './exportZoom';
 
 export type ManyFormat = 'pdfOne' | 'pdfEach' | 'png' | 'svg' | 'dxf';
@@ -108,7 +109,7 @@ export async function buildExports(
   progress?: (done: number, total: number) => void,
 ): Promise<ExportResult> {
   const result: ExportResult = { files: [], skipped: [], shrunk: [] };
-  const pages: NonNullable<Awaited<ReturnType<typeof renderPdfPage>>>[] = [];
+  const pages: Parameters<typeof pdfBlob>[0] = [];
   const used = new Set<string>();
   const fileName = (base: string, ext: string): string => {
     let n = `${safeName(base)}.${ext}`;
@@ -141,8 +142,13 @@ export async function buildExports(
         const page = await renderPdfPage(doc.name, connLayer, frameLayer, region, paper, zoom);
         if (page) {
           if (page.shrunk) result.shrunk.push(doc.name);
-          if (opts.format === 'pdfOne') pages.push(page);
-          else result.files.push({ name: fileName(doc.name, 'pdf'), blob: pdfBlob([page]) });
+          // A list too long for its page frame follows whole, on its own page.
+          const all = [
+            page,
+            ...(region !== 'auto' && bomIsCut() ? await bomPdfPages(doc.name) : []),
+          ];
+          if (opts.format === 'pdfOne') pages.push(...all);
+          else result.files.push({ name: fileName(doc.name, 'pdf'), blob: pdfBlob(all) });
         }
       } else if (opts.format === 'png') {
         const blob = await pngBlob(connLayer, frameLayer, region, zoom ?? 1);

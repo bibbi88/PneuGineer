@@ -35,6 +35,15 @@ function cut(text: string, width: number): string {
   return text.length <= room ? text : `${text.slice(0, Math.max(1, room - 1)).trimEnd()}…`;
 }
 
+/** How many rows of the list a sheet with `room` above its title block leaves out. */
+export function rowsLeftOut(room: number): number {
+  const rows = buildBom().filter((r) => r.shown).length;
+  const most = rowsThatFit(room);
+  return rows > most ? rows - (most - 1) : 0;
+}
+
+const rowsThatFit = (room: number): number => Math.max(1, Math.floor(room / ROW_H) - 1);
+
 /** Draws the list into `layer` with its bottom right corner at (`right`, `bottom`), no higher
  * than `room`. Rows that don't fit are counted at the top rather than silently left out. */
 export function drawBomTable(
@@ -46,9 +55,8 @@ export function drawBomTable(
 ): void {
   const rows = buildBom().filter((r) => r.shown);
   if (rows.length === 0) return;
-  const most = Math.max(1, Math.floor(room / ROW_H) - 1);
-  const shown = rows.length > most ? rows.slice(0, most - 1) : rows;
-  const left = rows.length - shown.length;
+  const left = rowsLeftOut(room);
+  const shown = rows.slice(0, rows.length - left);
 
   const columns = COLUMNS.filter((c) => !c.optional || rows.some((r) => c.value(r))).map((c) => {
     const longest = Math.max(c.head.length, ...shown.map((r) => c.value(r).length));
@@ -77,7 +85,8 @@ export function drawBomTable(
   group.append(createSvgEl('rect', { x, y, width: w, height: h, class: 'pageFrameTitleBlock' }));
   for (let i = 1; i < count; i++) line(x, y + i * ROW_H, right, y + i * ROW_H);
   const tableTop = left > 0 ? y + ROW_H : y;
-  if (left > 0) write(x + PAD, y, `and ${left} more rows`, 'pageFrameTitleLabel');
+  if (left > 0)
+    write(x + PAD, y, `and ${left} more rows – see the separate list`, 'pageFrameTitleLabel');
   let cx = x;
   columns.forEach((c, i) => {
     if (i > 0) line(cx, tableTop, cx, bottom);

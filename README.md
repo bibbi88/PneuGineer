@@ -59,6 +59,9 @@ AI by Anthropic.
 - **Save** writes back to the circuit's file once it has one (Chrome, Edge, the desktop app);
   the ▾ beside it has Save as and Save all. **Open**'s ▾ lists the five most recent files and
   the examples.
+- **Bill of materials**: give components and hoses a manufacturer, order code, size and length, and
+  the list writes itself. Edit it, add rows, show it on the page frame, with balloons in the diagram,
+  and save it as PDF or CSV.
 - **Export** the circuit as PDF, SVG, PNG or DXF (for CAD, in mm), with a zoom (fit to page, or 25-400 %). The ▾
   beside it has **Export several circuits**: tick which open circuits, one PDF with a page each,
   a PDF each, or PNG/SVG/DXF files, with a page preview and settings of its own per circuit.

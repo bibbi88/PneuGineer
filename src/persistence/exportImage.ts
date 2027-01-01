@@ -1,6 +1,7 @@
 import { dxfBytes, svgToDxf } from './exportDxf';
 import { appState } from '../app/AppState';
-import { computeContentBounds, type WorldBounds } from '../geometry/contentBounds';
+import { balloonBounds, drawBalloons } from '../bom/balloons';
+import { computeContentBounds, unionBounds, type WorldBounds } from '../geometry/contentBounds';
 import { buildPdfPages, MM, type PdfImage, type PdfPage } from './pdfWriter';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -23,6 +24,7 @@ const EXPORT_STYLE = `
   .port.portElectrical.portConnected { stroke: transparent; }
   .port { fill: #fff; stroke: #0a74ff; stroke-width: 1.5; }
   .port.portConnected, .port.portSilenced { fill: transparent; stroke: transparent; }
+  [class^='pageFrame'] { font-family: Inter, Arial, Helvetica, sans-serif; }
   .pageFrameRect { fill: rgba(91, 107, 140, 0.045); stroke: #5b6b8c; stroke-width: 2; }
   .pageFrameLabel { font-size: 15px; font-weight: 600; letter-spacing: 0.01em; fill: #5b6b8c; }
   .pageFrameTitleBlock { fill: #f7f7f9; stroke: #5b6b8c; stroke-width: 1.5; }
@@ -92,7 +94,7 @@ function overlayTexts(compEl: HTMLElement): SVGTextElement[] {
 function resolveExportBounds(region: ExportRegion): WorldBounds {
   if (region !== 'auto') return region;
 
-  const bounds = computeContentBounds();
+  const bounds = unionBounds(computeContentBounds(), balloonBounds());
   if (!bounds) return { minX: 0, minY: 0, maxX: 100, maxY: 100 };
   return {
     minX: bounds.minX - EXPORT_PADDING,
@@ -207,6 +209,8 @@ export function buildExportSvg(
       root.appendChild(tg);
     }
   }
+
+  root.append(...drawBalloons());
 
   return svg;
 }
@@ -417,7 +421,7 @@ export function downloadPdf(name: string, pages: Array<{ page: PdfPage; image: P
   download(new Blob([pdf as BlobPart], { type: 'application/pdf' }), `${name}.pdf`);
 }
 
-/** Exports as a one-page PDF on A4 or A3 paper, the drawing fitted inside a 10 mm margin. */
+/** Exports as a PDF page on A4 or A3 paper, the drawing fitted inside a 10 mm margin. */
 export async function exportProjectAsPdf(
   name: string,
   connLayer: SVGSVGElement,
@@ -425,9 +429,11 @@ export async function exportProjectAsPdf(
   region: ExportRegion,
   paper: PdfPaper,
   zoom?: number,
+  /** Pages after the drawing: its bill of materials. */
+  more: () => Promise<Array<{ page: PdfPage; image: PdfImage }>> = () => Promise.resolve([]),
 ): Promise<void> {
   const page = await renderPdfPage(name, connLayer, frameLayer, region, paper, zoom);
-  if (page) downloadPdf(name, [page]);
+  if (page) downloadPdf(name, [page, ...(await more())]);
 }
 
 /** Sets an export svg's displayed size to `zoom` times its drawing (the viewBox stays). */

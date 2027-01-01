@@ -24,6 +24,7 @@ import { readAutosave, clearAutosave } from './persistence/autosave';
 import { loadProject, serializeProject } from './persistence/project';
 import { initHistory, pushHistory, resetHistory } from './history/historyStore';
 import { renderInspector } from './ui/inspector';
+import { initBalloons } from './bom/balloons';
 import { initPageFrame } from './ui/pageFrame';
 import { snap } from './core/grid';
 import { canEdit } from './app/modes';
@@ -60,6 +61,7 @@ const frameLayerQuery = document.getElementById('frameLayer') as SVGSVGElement |
 const compLayerQuery = document.getElementById('compLayer');
 const connLayerQuery = document.getElementById('connLayer') as SVGSVGElement | null;
 const handleLayerQuery = document.getElementById('handleLayer') as SVGSVGElement | null;
+const balloonLayerQuery = document.getElementById('balloonLayer') as SVGSVGElement | null;
 const sidebarButtonsQuery = document.getElementById('sidebarButtons');
 const topbarQuery = document.getElementById('topbar');
 const inspectorQuery = document.getElementById('inspector');
@@ -73,6 +75,7 @@ if (
   !compLayerQuery ||
   !connLayerQuery ||
   !handleLayerQuery ||
+  !balloonLayerQuery ||
   !sidebarButtonsQuery ||
   !topbarQuery ||
   !inspectorQuery ||
@@ -87,6 +90,7 @@ const frameLayer: SVGSVGElement = frameLayerQuery;
 const compLayer: HTMLElement = compLayerQuery;
 const connLayer: SVGSVGElement = connLayerQuery;
 const handleLayer: SVGSVGElement = handleLayerQuery;
+const balloonLayer: SVGSVGElement = balloonLayerQuery;
 const sidebarButtons: HTMLElement = sidebarButtonsQuery;
 const topbarEl: HTMLElement = topbarQuery;
 const inspectorEl: HTMLElement = inspectorQuery;
@@ -169,6 +173,7 @@ refreshSimulatingClass();
 
 renderInspector(inspectorEl, projectBar);
 initPageFrame(frameLayer, projectBar, viewport, workspaceEl);
+initBalloons(balloonLayer, viewport);
 startSimLoop();
 
 appState.onChange(() => {

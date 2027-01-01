@@ -33,6 +33,9 @@ export interface BomRow {
   pos: number | null;
   /** As written in the list: a count, or a length such as "2.4 m". */
   qty: string;
+  /** The same as a number: pieces, or metres where `unit` is 'm'. */
+  amount: number;
+  unit: 'pcs' | 'm';
   description: string;
   /** The description when none is filled in. */
   defaultDescription: string;
@@ -204,13 +207,15 @@ function rank(comp: Component): number {
 function rowOf(
   part: PartInfo | undefined,
   defaultDescription: string,
-  qty: string,
+  [amount, unit]: [number, BomRow['unit']],
   shown: boolean,
   source: BomSource,
 ): BomRow {
   return {
     pos: null,
-    qty,
+    qty: unit === 'm' ? formatLength(amount) : String(amount),
+    amount,
+    unit,
     description: part?.description ?? defaultDescription,
     defaultDescription,
     manufacturer: part?.manufacturer ?? '',
@@ -249,7 +254,7 @@ function componentRows(): BomRow[] {
   return groupBy(comps, (c) => [isListed(c), c.type, ...articleKey(c.part, describePart(c))]).map(
     (items) => {
       const first = items[0]!;
-      return rowOf(first.part, describePart(first), String(items.length), isListed(first), {
+      return rowOf(first.part, describePart(first), [items.length, 'pcs'], isListed(first), {
         kind: 'components',
         items,
       });
@@ -262,7 +267,7 @@ function silencerRows(): BomRow[] {
   if (items.length === 0) return [];
   const count = items.reduce((n, c) => n + silencedPorts(c), 0);
   const part = appState.bom.silencer;
-  return [rowOf(part, 'Silencer', String(count), !part?.hidden, { kind: 'silencers', items })];
+  return [rowOf(part, 'Silencer', [count, 'pcs'], !part?.hidden, { kind: 'silencers', items })];
 }
 
 /**
@@ -279,14 +284,15 @@ function hoseRows(): BomRow[] {
   ]).map((items) => {
     const hose = items[0]?.hose;
     const metres = items.reduce((sum, c) => sum + (c.hose?.length ?? 0), 0);
-    const qty = metres > 0 ? formatLength(metres) : String(items.length);
+    const qty: [number, BomRow['unit']] =
+      metres > 0 ? [Math.round(metres * 1000) / 1000, 'm'] : [items.length, 'pcs'];
     return rowOf(hose, describeHose(hose), qty, !hose?.hidden, { kind: 'hoses', items });
   });
 }
 
 function ownRows(): BomRow[] {
   return appState.bom.rows.map((row) =>
-    rowOf(row, '', String(row.qty), !row.hidden, { kind: 'own', row }),
+    rowOf(row, '', [row.qty, 'pcs'], !row.hidden, { kind: 'own', row }),
   );
 }
 

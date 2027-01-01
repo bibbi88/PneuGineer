@@ -1,3 +1,4 @@
+import { renderPageFrame } from './pageFrame';
 import type { ComponentFactoryContext } from '../components/registry';
 import type { ViewportAdapter } from './viewport';
 import { openExportDialog } from './exportDialog';
@@ -96,6 +97,7 @@ export function renderProjectBar(
     setName: (name) => {
       projectName = name;
       activeNameChanged();
+      renderPageFrame();
     },
   });
 
@@ -242,6 +244,7 @@ export function renderProjectBar(
       loadProject(file, ctx, viewport);
       projectName = name;
       activeNameChanged();
+      renderPageFrame();
       appState.markDirty();
       showToast('The schematic drawn from the plate is now this tab’s circuit');
     },
@@ -292,6 +295,7 @@ export function renderProjectBar(
     setName: (name: string) => {
       projectName = name;
       activeNameChanged();
+      renderPageFrame();
     },
   };
 }

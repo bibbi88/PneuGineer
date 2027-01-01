@@ -2,7 +2,7 @@ import { appState } from '../app/AppState';
 import { createSvgEl } from '../components/shared/svgHelpers';
 import { computeContentBounds, type WorldBounds } from '../geometry/contentBounds';
 import { fitViewToWorldRect } from '../interaction/fitViewToBounds';
-import { drawBomTable } from './bomSheet';
+import { drawBomTable, rowsLeftOut } from './bomSheet';
 import type { ProjectBarRefs } from './projectBar';
 import type { ViewportAdapter } from './viewport';
 
@@ -81,6 +81,19 @@ export function getPageFrameWorldBounds(): WorldBounds | null {
   };
 }
 
+/** The height the bill of materials has: from the title block to just below the sheet's label. */
+const bomRoom = (sheetH: number): number => sheetH - TITLE_BLOCK_H - 44;
+
+/** Whether the list is on the page frame but has more rows than there is room for. */
+export function bomIsCut(): boolean {
+  const size = appState.pageFrameSize;
+  if (size === 'none' || !appState.bom.show) return false;
+  return rowsLeftOut(bomRoom(PAGE_FRAME_SIZES[size].h)) > 0;
+}
+
+/** The project's name as it is now. */
+export const projectName = (): string => projectBarRef?.getName() ?? '';
+
 function textEl(x: number, y: number, text: string, cls: string): SVGTextElement {
   const t = createSvgEl('text', { x, y, class: cls });
   t.textContent = text;
@@ -157,9 +170,8 @@ export function renderPageFrame(): void {
     }),
   );
 
-  // Up to just below the sheet's own label.
   if (appState.bom.show) {
-    drawBomTable(frameLayerEl, bx + TITLE_BLOCK_W, by, by - (y + 44), TITLE_BLOCK_W);
+    drawBomTable(frameLayerEl, bx + TITLE_BLOCK_W, by, bomRoom(dims.h), TITLE_BLOCK_W);
   }
 }
 

@@ -10,6 +10,7 @@ import {
   setHoseListed,
   usedValues,
 } from '../bom/bom';
+import { setComponentBalloon, setHoseBalloon } from '../bom/balloons';
 import {
   MAX_HOSE_LENGTH,
   readHose,
@@ -100,6 +101,10 @@ export function renderPartSection(
     }),
     ...articleFields(comp.part, commit),
     description,
+    ...balloonField(comp.part?.balloon ?? true, (on) => {
+      setComponentBalloon(comp, on);
+      markDirty();
+    }),
   );
 }
 
@@ -150,12 +155,26 @@ export function renderHoseSection(
     field('Description', conn.hose?.description ?? '', (description) => commit({ description }), {
       placeholder: describeHose(conn.hose),
     }),
+    ...balloonField(conn.hose?.balloon ?? false, (on) => {
+      setHoseBalloon(conn, on);
+      markDirty();
+    }),
     spread,
   );
   const open = el('button', 'btn inspectorActionBtn', 'Bill of materials…');
   open.type = 'button';
   open.addEventListener('click', openBomWindow);
   container.append(open);
+}
+
+/** Its own balloon, while the diagram shows them. */
+function balloonField(on: boolean, commit: (on: boolean) => void): Node[] {
+  if (!appState.bom.balloons) return [];
+  const box = el('input');
+  box.type = 'checkbox';
+  box.checked = on;
+  box.addEventListener('change', () => commit(box.checked));
+  return [el('label', 'inspectorRow', el('span', '', 'Balloon'), box)];
 }
 
 /** Under Project info: whether the page frame shows the list, and the way into it. */
@@ -170,6 +189,15 @@ export function renderBomSettings(container: HTMLElement): void {
     });
     container.append(el('label', 'inspectorRow', el('span', '', 'Show bill of materials'), show));
   }
+  const balloons = el('input');
+  balloons.type = 'checkbox';
+  balloons.checked = Boolean(appState.bom.balloons);
+  balloons.addEventListener('change', () => {
+    appState.bom.balloons = balloons.checked;
+    appState.markDirty();
+  });
+  container.append(el('label', 'inspectorRow', el('span', '', 'Show balloons'), balloons));
+
   const open = el('button', 'btn inspectorActionBtn', 'Bill of materials…');
   open.type = 'button';
   open.addEventListener('click', openBomWindow);

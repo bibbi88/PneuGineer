@@ -17,7 +17,14 @@ import {
 import { MAX_HOSE_LENGTH, readHose, readQty, type PartTextKey } from '../bom/partInfo';
 import type { ComponentId, Connection } from '../core/types';
 import { selectConnection, selectOnly } from '../interaction/selection';
+import { rowBalloon, setRowBalloon } from '../bom/balloons';
+import { bomAsTable, usesDecimalComma, type TableFormat } from '../bom/bomTable';
+import { saveBomCsv, saveBomPdf } from '../persistence/exportBom';
+import { attachDropdown, type DropdownBuilder } from './dropdownMenu';
 import { createFloatingWindow, el } from './floatingWindow';
+import { createIcon } from './icons';
+import { projectName } from './pageFrame';
+import { showToast } from './toast';
 
 /** Common sizes of plastic tubing, outer/inner diameter in mm. */
 export const HOSE_SIZES = ['4/2.5', '6/4', '8/6', '10/8', '12/9'];
@@ -102,6 +109,7 @@ function createListRow(): LiveRow<BomRow> {
   let row: BomRow;
   const edit = (key: PartTextKey) => (value: string) => editRow(row, { [key]: value });
   const show = checkbox('Show in the list', (on) => setRowShown(row, on));
+  const balloon = checkbox('Balloon in the diagram', (on) => setRowBalloon(row, on));
   const pos = el('td');
   const qty = el('td', 'bomQty');
   const ownQty = el('input', 'bomField');
@@ -120,6 +128,7 @@ function createListRow(): LiveRow<BomRow> {
     'tr',
     '',
     el('td', '', show),
+    el('td', '', balloon),
     pos,
     qty,
     ...[description, manufacturer, orderCode, note].map((f) => el('td', '', f.input)),
@@ -131,6 +140,12 @@ function createListRow(): LiveRow<BomRow> {
       row = data;
       tr.classList.toggle('bomOff', !row.shown);
       show.checked = row.shown;
+      const has = rowBalloon(row);
+      balloon.hidden = has === null;
+      balloon.checked = has === true;
+      balloon.indeterminate = has === 'some';
+      balloon.disabled = !appState.bom.balloons || !row.shown;
+      balloon.title = appState.bom.balloons ? '' : 'Switch on Show balloons first';
       pos.textContent = row.pos === null ? '–' : String(row.pos);
       if (row.source.kind === 'own') {
         if (!ownQty.isConnected) qty.replaceChildren(ownQty);
@@ -228,6 +243,52 @@ export function fillDatalist(list: HTMLDataListElement, values: string[]): void 
   list.replaceChildren(...values.map((v) => new Option(v, v)));
 }
 
+const COMMA: TableFormat = { separator: ';', decimal: ',' };
+const POINT: TableFormat = { separator: ',', decimal: '.' };
+
+async function copyTable(): Promise<void> {
+  const decimal = usesDecimalComma() ? ',' : '.';
+  try {
+    await navigator.clipboard.writeText(bomAsTable({ separator: '\t', decimal }));
+    showToast('Copied - paste it into a spreadsheet');
+  } catch {
+    showToast('The browser didn’t allow copying - save it as CSV instead');
+  }
+}
+
+/** The export menu: the CSV a spreadsheet here opens into columns comes first. */
+function exportRows(b: DropdownBuilder): Node[] {
+  const csv = [
+    b.row({
+      icon: 'download',
+      title: 'CSV with semicolons',
+      hint: 'Decimal comma, as 2,4 - for a spreadsheet set to Swedish, Finnish, German...',
+      run: () => saveBomCsv(projectName(), COMMA),
+    }),
+    b.row({
+      icon: 'download',
+      title: 'CSV with commas',
+      hint: 'Decimal point, as 2.4 - for a spreadsheet set to English',
+      run: () => saveBomCsv(projectName(), POINT),
+    }),
+  ];
+  return [
+    b.row({
+      icon: 'document',
+      title: 'PDF',
+      hint: 'The whole list with the project’s details, on A4',
+      run: () => void saveBomPdf(projectName()),
+    }),
+    ...(usesDecimalComma() ? csv : csv.reverse()),
+    b.row({
+      icon: 'save',
+      title: 'Copy',
+      hint: 'To paste into a spreadsheet',
+      run: () => void copyTable(),
+    }),
+  ];
+}
+
 let open: { focus(): void; render(): void } | null = null;
 let listening = false;
 
@@ -254,6 +315,7 @@ export function openBomWindow(): void {
       return true;
     },
     onClosed: () => {
+      menu.close();
       open = null;
     },
   });
@@ -263,6 +325,10 @@ export function openBomWindow(): void {
     appState.markDirty();
   });
   const onFrameLabel = el('label', 'bomCheck', onFrame, 'Show on the page frame');
+  const balloons = checkbox('Show balloons', (on) => {
+    appState.bom.balloons = on;
+    appState.markDirty();
+  });
   const hoseMode = el('select');
   hoseMode.append(new Option('Each on its own row', 'each'), new Option('Total length', 'total'));
   hoseMode.addEventListener('change', () => {
@@ -278,12 +344,17 @@ export function openBomWindow(): void {
       .querySelector<HTMLInputElement>('tr:last-child input[aria-label="Description"]')
       ?.focus();
   });
+  const exportBtn = el('button', 'btn bomExport', 'Export', createIcon('chevronDown'));
+  exportBtn.type = 'button';
+  const menu = attachDropdown(exportBtn, exportBtn, 'Export the bill of materials', exportRows);
   const bar = el(
     'div',
     'bomBar',
     onFrameLabel,
+    el('label', 'bomCheck', balloons, 'Show balloons'),
     el('label', 'bomCheck', 'Hoses with a length', hoseMode),
     addBtn,
+    exportBtn,
   );
 
   const listBody = el('tbody');
@@ -292,6 +363,7 @@ export function openBomWindow(): void {
     'bomTable',
     head(
       'Show',
+      'Balloon',
       'Pos',
       'Qty',
       'Description',
@@ -374,6 +446,8 @@ export function openBomWindow(): void {
     onFrameLabel.title = onFrame.disabled
       ? 'Choose a page frame first, under Project info in the inspector'
       : '';
+    balloons.checked = Boolean(appState.bom.balloons);
+    exportBtn.disabled = !rows.some((r) => r.shown);
     hoseMode.value = appState.bom.hoses;
     fillDatalist(lists.manufacturer, usedValues('manufacturer'));
     fillDatalist(lists.orderCode, usedValues('orderCode'));

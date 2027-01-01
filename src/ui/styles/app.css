@@ -4200,3 +4200,34 @@ body.themeDark .workspace textarea {
   margin: 4px 0 10px;
   color: var(--muted);
 }
+
+.bomBar .bomExport {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.bomExport .icon,
+.bomExport svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* The bill of materials' numbers in the diagram (bom/balloons.ts). */
+#balloonLayer {
+  z-index: 2;
+  pointer-events: none;
+}
+
+.balloon {
+  pointer-events: auto;
+  cursor: move;
+}
+
+.workspace.simulating .balloon {
+  pointer-events: none;
+}
+
+.exportDialog > .exportManyChoice {
+  margin: 4px 0 8px;
+}

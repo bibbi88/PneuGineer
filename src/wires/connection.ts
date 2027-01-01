@@ -54,9 +54,20 @@ export function setWireClickInterceptor(
  * current shape without connection.ts needing to import the handles module.
  */
 let geometryChangeListener: (() => void) | null = null;
+const redrawnListeners: Array<() => void> = [];
 
 export function setGeometryChangeListener(fn: () => void): void {
   geometryChangeListener = fn;
+}
+
+/** The same for whatever else is drawn beside the wires and symbols (bom/balloons.ts). */
+export function onWiresRedrawn(fn: () => void): void {
+  redrawnListeners.push(fn);
+}
+
+function geometryChanged(): void {
+  geometryChangeListener?.();
+  for (const fn of redrawnListeners) fn();
 }
 
 export function initWires(
@@ -408,7 +419,7 @@ export function redrawConnection(conn: Connection): void {
   drawRoute(conn);
   followTaps([conn]);
   applyLineJumps();
-  geometryChangeListener?.();
+  geometryChanged();
 }
 
 /**
@@ -428,7 +439,7 @@ export function redrawMovedConnections(): number {
   for (const c of conns) drawRoute(c);
   followTaps(conns);
   applyLineJumps();
-  geometryChangeListener?.();
+  geometryChanged();
   return conns.length;
 }
 
@@ -438,5 +449,5 @@ export function redrawAllConnections(): void {
   drawDashes();
   followTaps(appState.connections);
   applyLineJumps();
-  geometryChangeListener?.();
+  geometryChanged();
 }

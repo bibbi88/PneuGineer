@@ -11,6 +11,10 @@ export interface PartInfo {
   note?: string;
   /** Left out of the list, or (false) listed although its kind isn't by default. */
   hidden?: boolean;
+  /** Whether it has a balloon, where that isn't as its kind has it (bom/balloons.ts). */
+  balloon?: boolean;
+  /** Where its balloon has been put, from the part's own place, world px. */
+  balloonAt?: [number, number];
 }
 
 /** A hose: the article a pneumatic line is. */
@@ -29,6 +33,8 @@ export interface OwnRow extends PartInfo {
 export interface BomSettings {
   /** Drawn on the page frame, above the title block. */
   show: boolean;
+  /** The rows' numbers drawn in the diagram, as balloons. */
+  balloons?: boolean;
   /** Hoses with a length: each on its own row, or the total length per kind. */
   hoses: 'each' | 'total';
   /** The silencers on the valves' ports, which are no components of their own. */
@@ -55,6 +61,12 @@ function readPartFields(raw: Record<string, unknown>): PartInfo {
     if (text) part[key] = text;
   }
   if (typeof raw.hidden === 'boolean') part.hidden = raw.hidden;
+  if (typeof raw.balloon === 'boolean') part.balloon = raw.balloon;
+  const at: unknown[] = Array.isArray(raw.balloonAt) ? raw.balloonAt : [];
+  const [dx, dy] = at;
+  if (typeof dx === 'number' && typeof dy === 'number' && Number.isFinite(dx + dy)) {
+    part.balloonAt = [dx, dy];
+  }
   return part;
 }
 
@@ -90,6 +102,7 @@ export function readBom(raw: unknown): BomSettings {
   const bom = emptyBom();
   if (!isObject(raw)) return bom;
   bom.show = raw.show === true;
+  if (raw.balloons === true) bom.balloons = true;
   if (raw.hoses === 'total') bom.hoses = 'total';
   const silencer = readPart(raw.silencer);
   if (silencer) bom.silencer = silencer;
@@ -103,7 +116,8 @@ export function readBom(raw: unknown): BomSettings {
 
 /** For the project file: nothing at all while the list hasn't been used. */
 export function savedBom(bom: BomSettings): BomSettings | undefined {
-  const used = bom.show || bom.hoses !== 'each' || bom.silencer || bom.rows.length > 0;
+  const used =
+    bom.show || bom.balloons || bom.hoses !== 'each' || bom.silencer || bom.rows.length > 0;
   return used ? structuredClone(bom) : undefined;
 }
 
@@ -125,5 +139,6 @@ export function restoreComponentData(comp: Component, data: Record<string, unkno
  * became isn't known. */
 export function inheritHose(from: Connection, ...pieces: Connection[]): void {
   if (!from.hose) return;
-  for (const piece of pieces) piece.hose = readHose({ ...from.hose, length: undefined });
+  for (const piece of pieces)
+    piece.hose = readHose({ ...from.hose, length: undefined, balloonAt: undefined });
 }

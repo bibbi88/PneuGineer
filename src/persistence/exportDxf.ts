@@ -22,6 +22,7 @@ const LAYERS = {
   SYMBOLS: 7,
   TEXT: 7,
   PAGE_FRAME: 8,
+  BALLOONS: 5,
 } as const;
 type Layer = keyof typeof LAYERS;
 
@@ -545,6 +546,7 @@ function readItems(svg: SVGSVGElement, crop: boolean): Item[] {
   const layerOf = (el: Element, from: Layer): Layer => {
     const names = el.classList;
     if ([...names].some((n) => n.startsWith('pageFrame'))) return 'PAGE_FRAME';
+    if (names.contains('balloons')) return 'BALLOONS';
     if (names.contains('wireElectrical')) return 'ELECTRICAL_LINES';
     if (names.contains('wire')) return names.contains('dashed') ? 'CONTROL_LINES' : 'WORKING_LINES';
     return from;
