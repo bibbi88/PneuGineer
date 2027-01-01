@@ -21,7 +21,9 @@ import { VALVE_53_CONFIGURABLE_TYPE } from '../components/valve53Configurable';
 import { renderDocumentListSection } from './documentTabs';
 import { onDocumentsChange } from '../app/documents';
 import { onSettingsChange } from '../app/settings';
+import { hasPart, isHose } from '../bom/bom';
 import { createIcon, type IconName } from './icons';
+import { renderBomSettings, renderHoseSection, renderPartSection } from './partSection';
 import { iconButton } from './iconButton';
 import { canEdit } from '../app/modes';
 import {
@@ -1321,9 +1323,13 @@ function renderProjectInfoSection(container: HTMLElement, projectBar: ProjectBar
   frameSelect.value = appState.pageFrameSize;
   frameSelect.addEventListener('change', () => {
     setPageFrameSize(frameSelect.value as PageFrameSize);
+    // What a sheet can show (the bill of materials) is offered once there is one.
+    appState.markDirty();
   });
   frameRow.append(frameSpan, frameSelect);
   container.appendChild(frameRow);
+
+  renderBomSettings(container);
 
   // A drawing choice for the whole project: a small jump where a wire crosses another it isn't
   // connected to (ISO style).
@@ -1472,6 +1478,11 @@ export function renderInspector(container: HTMLElement, projectBar: ProjectBarRe
       // Project info and the grid are workspace-wide settings, not component ones - but they
       // only get their own section here while nothing is selected, so they don't compete for
       // space with (or look like part of) whatever's actually being edited.
+      const hose = appState.connections.find((c) => c.id === appState.selectedConnectionId);
+      if (hose && isHose(hose)) {
+        renderHoseSection(container, hose, markDirtyInPlace);
+        return;
+      }
       if (selected.length === 0) {
         renderDocumentListSection(container);
         renderProjectInfoSection(container, projectBar);
@@ -1489,6 +1500,11 @@ export function renderInspector(container: HTMLElement, projectBar: ProjectBarRe
       return;
     }
     const comp = selected[0] as Component;
+    renderComponent(comp);
+    if (hasPart(comp)) renderPartSection(container, comp, markDirtyInPlace);
+  }
+
+  function renderComponent(comp: Component): void {
     const snap = comp.snapshot() as Record<string, unknown>;
 
     renderAboutButton(container, comp);
@@ -1533,7 +1549,20 @@ export function renderInspector(container: HTMLElement, projectBar: ProjectBarRe
     if (ratable) renderFlowRatingField(container, comp, refresh);
   }
 
+  // For fields that already show what they were set to: the panel stays as it is, so Tab goes on
+  // to the next field rather than being lost with the old ones.
+  let inPlace = false;
+  function markDirtyInPlace(): void {
+    inPlace = true;
+    try {
+      appState.markDirty();
+    } finally {
+      inPlace = false;
+    }
+  }
+
   function refresh(): void {
+    if (inPlace) return;
     container.replaceChildren();
     renderBody();
     renderTipsSection(container);

@@ -1,4 +1,5 @@
 import type { DiagramConfig } from '../app/diagrams';
+import type { BomSettings, HoseInfo } from '../bom/partInfo';
 import type { ComponentId, PortKey, WireGuide } from '../core/types';
 
 export const CURRENT_SCHEMA_VERSION = 1;
@@ -26,6 +27,7 @@ export interface ConnectionSnapshot {
   dashed?: boolean;
   /** A control line kept solid (see wires/controlLines.ts). */
   solid?: boolean;
+  hose?: HoseInfo;
 }
 
 /** Title-block fields alongside the project name (see AppState's own projectAuthor/etc. doc) -
@@ -62,6 +64,8 @@ export interface ProjectFileV1 {
   simulation?: SimulationSettings;
   /** Line jumps where unconnected wires cross (AppState.lineJumps). Omitted: on. */
   lineJumps?: boolean;
+  /** The bill of materials' settings and own rows. Omitted: never used. */
+  bom?: BomSettings;
   /** A random per-browser ID (see app/deviceId.ts) - not shown anywhere in the app's own UI, just
    * carried in the saved file itself. `os` (origin) is stamped on this project's very first save
    * and frozen from then on; `LS` (last saved) is overwritten each time it's saved to a file.

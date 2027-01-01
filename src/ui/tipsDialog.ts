@@ -80,6 +80,10 @@ const TIP_SECTIONS: TipSection[] = [
         'that one. Opened from a valve on the canvas (About), the set-up is linked to it: Apply ' +
         'changes the valve, and closing the guide asks if you haven’t. PDF saves the page as it ' +
         'is shown.',
+      'For a bill of materials, fill in the manufacturer and order code under Part in the ' +
+        'inspector - or click a hose for its size and length. Bill of materials… under Project ' +
+        'info opens the whole list for editing, and Show bill of materials draws it on the page ' +
+        'frame above the title block.',
       'Right-click a component for Rotate, Copy, and Delete.',
       'Right-click a port to add a pressure source to it, or an exhaust or silencer on an ' +
         'exhaust port (right-click the symbol itself to change it again).',

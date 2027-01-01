@@ -2,6 +2,7 @@ import { appState } from '../app/AppState';
 import { createSvgEl } from '../components/shared/svgHelpers';
 import { computeContentBounds, type WorldBounds } from '../geometry/contentBounds';
 import { fitViewToWorldRect } from '../interaction/fitViewToBounds';
+import { drawBomTable } from './bomSheet';
 import type { ProjectBarRefs } from './projectBar';
 import type { ViewportAdapter } from './viewport';
 
@@ -37,6 +38,7 @@ let frameLayerEl: SVGElement | null = null;
 let projectBarRef: ProjectBarRefs | null = null;
 let viewportRef: ViewportAdapter | null = null;
 let workspaceElRef: HTMLElement | null = null;
+let followsChanges = false;
 
 /** Wires up the layer this module draws into, the project-bar accessor it reads the project name
  * from (see ui/projectBar.ts - the name lives there, not on AppState, since the sidebar shows it
@@ -53,6 +55,15 @@ export function initPageFrame(
   viewportRef = viewport;
   workspaceElRef = workspaceEl;
   renderPageFrame();
+  if (!followsChanges) {
+    followsChanges = true;
+    // The bill of materials is worked out from the diagram, so it changes with it.
+    let shown = appState.bom.show;
+    appState.onChange(() => {
+      if (appState.bom.show || shown) renderPageFrame();
+      shown = appState.bom.show;
+    });
+  }
 }
 
 /** The current sheet's own world-space rect, or null while the frame is off ('none') - the same
@@ -145,6 +156,11 @@ export function renderPageFrame(): void {
       class: 'pageFrameGridLine',
     }),
   );
+
+  // Up to just below the sheet's own label.
+  if (appState.bom.show) {
+    drawBomTable(frameLayerEl, bx + TITLE_BLOCK_W, by, by - (y + 44), TITLE_BLOCK_W);
+  }
 }
 
 /** Sets the sheet size and, for an actual sheet (not 'none'), recenters it on the current

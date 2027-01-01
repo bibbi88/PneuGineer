@@ -1,4 +1,5 @@
 import { onRemoved, runRemoved } from './componentLifetime';
+import { emptyBom, type BomSettings } from '../bom/partInfo';
 import type { Component, ComponentId, Connection } from '../core/types';
 import { Modes, type Mode } from './modes';
 
@@ -27,6 +28,9 @@ class AppState {
   simulationMode: 'logic' | 'flow' = 'flow';
   pageFrameX = 0;
   pageFrameY = 0;
+  /** The bill of materials' own settings and rows (bom/partInfo.ts) - the rest of it is worked
+   * out from the components and lines. Saved with the project. */
+  bom: BomSettings = emptyBom();
   /** A random per-browser ID (see app/deviceId.ts) - null until the project's first save, then
    * frozen from then on regardless of which browser saves it later (see persistence/project.ts's
    * own serializeProject doc for exactly where that "only ever set once" happens). Not shown

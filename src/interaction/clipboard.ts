@@ -1,5 +1,5 @@
 import { retargetTaps } from '../persistence/project';
-import { restoreFlowRating, snapshotWithFlowRating } from '../sim/flowRatings';
+import { componentData, readHose, restoreComponentData, type HoseInfo } from '../bom/partInfo';
 import type { ComponentFactoryContext } from '../components/registry';
 import type { ViewportAdapter } from '../ui/viewport';
 import type { ComponentId, ConnectionEndpoint, WireGuide } from '../core/types';
@@ -35,6 +35,7 @@ interface ClipboardConn {
   stubEndLen: number | null;
   dashed: boolean;
   solid: boolean;
+  hose?: HoseInfo;
 }
 
 let clipboard: { comps: ClipboardComp[]; conns: ClipboardConn[] } | null = null;
@@ -96,7 +97,7 @@ export function copySelection(): void {
       type: c.type,
       x: c.x,
       y: c.y,
-      data: snapshotWithFlowRating(c),
+      data: componentData(c),
       rot: getComponentRotation(c),
       mirror: isComponentMirrored(c),
     })),
@@ -112,6 +113,7 @@ export function copySelection(): void {
         stubEndLen: c.stubEndLen,
         dashed: Boolean(c.dashed),
         solid: Boolean(c.solid),
+        hose: c.hose,
       })),
   };
   pasteGeneration = 0;
@@ -132,7 +134,7 @@ function pasteWithOffset(offsetFor: (comps: ClipboardComp[]) => { dx: number; dy
     for (const c of clipboard!.comps) {
       const comp = spawnComponent(c.type, ctxRef!, viewportRef!, c.x + dx, c.y + dy);
       comp.restore(c.data);
-      restoreFlowRating(comp, c.data as Record<string, unknown>);
+      restoreComponentData(comp, c.data as Record<string, unknown>);
       if (c.rot) setComponentRotation(comp, c.rot);
       if (c.mirror) setComponentMirrored(comp, true);
       // A pasted cylinder gets its own fresh letter (and so its own sensor signal names) rather
@@ -158,6 +160,7 @@ function pasteWithOffset(offsetFor: (comps: ClipboardComp[]) => { dx: number; dy
       newConn.stubEndLen = conn.stubEndLen;
       newConn.dashed = conn.dashed;
       newConn.solid = conn.solid;
+      newConn.hose = readHose(conn.hose);
     }
   });
 

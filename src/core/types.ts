@@ -1,4 +1,6 @@
+import type { HoseInfo, PartInfo } from '../bom/partInfo';
 import type { FlowDevice } from '../sim/flowNetwork';
+
 export type ComponentId = number;
 export type PortKey = string;
 
@@ -149,6 +151,9 @@ export interface Component<TSnapshot = Record<string, unknown>> {
   /** Flow mode: this component's own critical pressure ratio b (ISO 6358), if set in the
    * inspector - otherwise its kind's default. Saved alongside `flowRating`. */
   flowCriticalRatio?: number;
+  /** What the bill of materials says about it, where filled in (bom/partInfo.ts). Saved, undone
+   * and copied alongside `flowRating`. */
+  part?: PartInfo;
 
   conductivityRule(ctx: ConductivityContext): PortConnection[];
   /** Flow mode only: the passages air actually has through this component, decided by the real
@@ -245,6 +250,8 @@ export interface Connection {
   dashed?: boolean;
   /** Drawn solid by choice, though it's a control line, which is dashed otherwise. */
   solid?: boolean;
+  /** The hose this line is, where its size, length or make has been filled in. */
+  hose?: HoseInfo;
   pathEl: SVGPathElement;
   /** Wider, invisible path stacked on top of pathEl so clicking/right-clicking the wire is easier. */
   hitEl: SVGPathElement;

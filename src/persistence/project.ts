@@ -1,7 +1,7 @@
 import { restoreDiagrams, serializeDiagrams } from '../app/diagrams';
 import { JUNCTION_TYPE, readJunctionHost, remapJunctionHost } from '../components/junction';
 import { getSettings } from '../app/settings';
-import { restoreFlowRating, snapshotWithFlowRating } from '../sim/flowRatings';
+import { componentData, readBom, readHose, restoreComponentData, savedBom } from '../bom/partInfo';
 import type { ComponentFactoryContext } from '../components/registry';
 import type { ViewportAdapter } from '../ui/viewport';
 import { appState } from '../app/AppState';
@@ -44,6 +44,7 @@ export function serializeProject(name: string): ProjectFileV1 {
   if (!appState.projectOriginDeviceId) appState.projectOriginDeviceId = getDeviceId();
   if (appState.projectCreatedAt === null) appState.projectCreatedAt = unixNow();
   const created = appState.projectCreatedAt;
+  const bom = savedBom(appState.bom);
 
   return {
     schemaVersion: CURRENT_SCHEMA_VERSION,
@@ -65,6 +66,7 @@ export function serializeProject(name: string): ProjectFileV1 {
     },
     simulation: { mode: appState.simulationMode },
     ...(appState.lineJumps ? {} : { lineJumps: false }),
+    ...(bom ? { bom } : {}),
     ...(serializeDiagrams() ? { diagrams: serializeDiagrams() } : {}),
     comps: appState.components.map((c) => ({
       id: c.id,
@@ -73,7 +75,7 @@ export function serializeProject(name: string): ProjectFileV1 {
       y: c.y,
       rot: getComponentRotation(c),
       ...(isComponentMirrored(c) ? { mirror: true } : {}),
-      data: snapshotWithFlowRating(c),
+      data: componentData(c),
     })),
     conns: appState.connections.map((c) => ({
       from: c.from,
@@ -84,6 +86,7 @@ export function serializeProject(name: string): ProjectFileV1 {
       stubEndLen: c.stubEndLen,
       dashed: c.dashed,
       ...(c.solid ? { solid: true } : {}),
+      ...(c.hose ? { hose: { ...c.hose } } : {}),
     })),
   };
 }
@@ -151,6 +154,7 @@ function loadProjectUnchecked(
     // file still records the one it was saved with, for older versions.
     appState.simulationMode = getSettings().simulationModel;
     appState.lineJumps = file.lineJumps !== false;
+    appState.bom = readBom(file.bom);
     appState.projectOriginDeviceId = file.os ?? file.origin ?? null;
     appState.projectLastSavedDeviceId = file.LS ?? file.lastSaved ?? null;
     applyTimestamps(file);
@@ -170,7 +174,7 @@ function loadProjectUnchecked(
       const type = upgradedCoilType(snap.type, snap.data as Record<string, unknown>, solenoidKeys);
       const comp = spawnComponent(type, ctx, viewport, snap.x, snap.y);
       comp.restore(snap.data);
-      restoreFlowRating(comp, snap.data as Record<string, unknown>);
+      restoreComponentData(comp, snap.data as Record<string, unknown>);
       if (snap.rot) setComponentRotation(comp, snap.rot);
       if (snap.mirror) setComponentMirrored(comp, true);
       idMap.set(snap.id, comp.id);
@@ -192,6 +196,7 @@ function loadProjectUnchecked(
       conn.stubEndLen = snap.stubEndLen;
       conn.dashed = snap.dashed;
       conn.solid = snap.solid;
+      conn.hose = readHose(snap.hose);
     }
   });
 
@@ -224,10 +229,13 @@ export function projectSignature(file: ProjectFileV1): string {
       w.stubEndLen,
       w.dashed ?? false,
       w.solid ?? false,
+      // Only where there is one, so that files saved before hoses read the same as they did.
+      ...(w.hose ? [w.hose] : []),
     ]),
     meta: file.meta ?? null,
     pageFrame: file.pageFrame ?? null,
     lineJumps: file.lineJumps ?? true,
+    ...(file.bom ? { bom: file.bom } : {}),
     // Components referred to by their place in the file, as the wires are.
     diagrams: JSON.stringify(file.diagrams ?? null, (k, v: unknown) =>
       k === 'compId' && typeof v === 'number' ? index.get(v) : v,

@@ -57,6 +57,7 @@ export function swapComponentType(comp: Component, newType: string): Component |
       guides: c.guides.map((g) => ({ ...g })),
       stubStartLen: c.stubStartLen,
       stubEndLen: c.stubEndLen,
+      hose: c.hose,
     }));
 
   let next: Component | null = null;
@@ -65,6 +66,7 @@ export function swapComponentType(comp: Component, newType: string): Component |
     next = spawnComponent(newType, ctxRef!, viewportRef!, x, y);
     // It takes the old one's place as it was: turned the same way, named the same.
     setComponentRotation(next, rotation);
+    next.part = comp.part;
     if (showName !== undefined) next.restore({ ...next.snapshot(), showName, customName });
     if (normallyClosed !== undefined) next.restore({ ...next.snapshot(), normallyClosed });
     if (keepsKey && typeof key === 'string') next.restore({ ...next.snapshot(), key });
@@ -83,6 +85,7 @@ export function swapComponentType(comp: Component, newType: string): Component |
       conn.guides = saved.guides.map((g) => ({ ...g }));
       conn.stubStartLen = saved.stubStartLen;
       conn.stubEndLen = saved.stubEndLen;
+      conn.hose = saved.hose;
       redrawConnection(conn);
     }
 

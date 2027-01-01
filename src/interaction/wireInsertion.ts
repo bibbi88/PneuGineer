@@ -1,6 +1,7 @@
 import type { Connection, Component, PortKey, WireGuide } from '../core/types';
 import type { ComponentFactoryContext } from '../components/registry';
 import type { ViewportAdapter } from '../ui/viewport';
+import { inheritHose } from '../bom/partInfo';
 import { appState } from '../app/AppState';
 import { spawnComponent } from './spawn';
 import { getComponentRotation, setComponentRotation } from './componentContextMenu';
@@ -245,6 +246,7 @@ function spliceQuickExhaust(
     redrawConnection(first);
     const second = createConnection({ id: comp.id, port: '2' }, originalTo);
     second.stubEndLen = stubEndLen;
+    inheritHose(conn, first, second);
     redrawConnection(second);
   } else {
     const first = createConnection(originalFrom, { id: comp.id, port: '2' });
@@ -254,6 +256,7 @@ function spliceQuickExhaust(
     second.guides = secondGuides;
     second.stubStartLen = 0;
     second.stubEndLen = stubEndLen;
+    inheritHose(conn, first, second);
     redrawConnection(second);
   }
 }
@@ -333,6 +336,7 @@ function spliceThreeTwo(
     redrawConnection(supplyConn);
     const outletConn = createConnection({ id: comp.id, port: '2' }, originalTo);
     outletConn.stubEndLen = stubEndLen;
+    inheritHose(conn, supplyConn, outletConn);
     redrawConnection(outletConn);
   } else {
     const outletConn = createConnection(originalFrom, { id: comp.id, port: '2' });
@@ -342,6 +346,7 @@ function spliceThreeTwo(
     supplyConn.guides = secondGuides;
     supplyConn.stubStartLen = join;
     supplyConn.stubEndLen = stubEndLen;
+    inheritHose(conn, supplyConn, outletConn);
     redrawConnection(supplyConn);
   }
 }
@@ -470,5 +475,6 @@ function spliceInto(
   secondConn.guides = secondGuides;
   secondConn.stubStartLen = join;
   secondConn.stubEndLen = stubEndLen;
+  inheritHose(conn, firstConn, secondConn);
   redrawConnection(secondConn);
 }

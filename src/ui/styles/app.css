@@ -4074,3 +4074,129 @@ body.themeDark .workspace textarea {
     padding: 14px 16px 20px;
   }
 }
+
+/* The bill of materials (ui/bomWindow.ts), in a floating window like the guide's. */
+.bomBody {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px 18px 20px;
+  font-size: 13px;
+}
+
+.bomBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin-bottom: 8px;
+}
+
+.bomBar .btn {
+  width: auto;
+  margin: 0;
+  padding: 5px 12px;
+}
+
+.bomBar select {
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font: inherit;
+}
+
+.bomCheck {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bomBar .bomField {
+  width: 80px;
+}
+
+.bomTable {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+}
+
+.bomTable[hidden] {
+  display: none;
+}
+
+.bomTable th {
+  padding: 6px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.bomTable td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.bomField {
+  width: 100%;
+  min-width: 70px;
+  box-sizing: border-box;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.bomField[aria-label='Description'] {
+  min-width: 200px;
+}
+
+.bomQty {
+  white-space: nowrap;
+}
+
+.bomQty .bomField {
+  width: 64px;
+  min-width: 0;
+}
+
+.bomOff td:not(:first-child) {
+  opacity: 0.5;
+}
+
+.bomPlace {
+  margin-right: 6px;
+  padding: 2px 0;
+  border: none;
+  background: none;
+  color: #0a5fd0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.bomPlace:hover {
+  text-decoration: underline;
+}
+
+.bomHoses {
+  margin-top: 20px;
+}
+
+.bomHoses summary {
+  padding: 4px 0;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bomHint,
+.bomEmpty {
+  margin: 4px 0 10px;
+  color: var(--muted);
+}
