@@ -114,19 +114,20 @@ export async function readKept(key: string): Promise<unknown> {
   }
 }
 
-/** Keeps `value` under `key`, best effort (nothing if IndexedDB isn't there). */
-export async function writeKept(key: string, value: unknown): Promise<void> {
+/** Keeps `value` under `key`, best effort (nothing if IndexedDB isn't there). Whether it was
+ * kept. */
+export async function writeKept(key: string, value: unknown): Promise<boolean> {
   const db = await openDb();
-  if (!db) return;
+  if (!db) return false;
   try {
     const tx = db.transaction(STORE, 'readwrite');
     tx.objectStore(STORE).put(value, key);
-    await new Promise<void>((resolve) => {
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => resolve();
-      tx.onabort = () => resolve();
+    return await new Promise<boolean>((resolve) => {
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+      tx.onabort = () => resolve(false);
     });
   } catch {
-    // Best effort.
+    return false;
   }
 }

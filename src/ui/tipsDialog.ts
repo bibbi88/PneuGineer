@@ -86,6 +86,9 @@ const TIP_SECTIONS: TipSection[] = [
         'frame above the title block. Show balloons puts the list’s numbers in the ' +
         'diagram: choose in the list which parts have one, drag a balloon to move it, ' +
         'right-click it to hide it. Export in the list saves it as PDF or CSV, or copies it for a spreadsheet.',
+      'Parts lists… in the bill of materials imports your own lists of articles from CSV files, ' +
+        'such as an export from a manufacturer’s shop or your stock system. Choose an article ' +
+        'there for the part selected in the diagram. The lists stay on your computer.',
       'Right-click a component for Rotate, Copy, and Delete.',
       'Right-click a port to add a pressure source to it, or an exhaust or silencer on an ' +
         'exhaust port (right-click the symbol itself to change it again).',

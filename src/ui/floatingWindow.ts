@@ -91,6 +91,8 @@ export interface FloatingWindow {
   close(): void;
   /** Closes it without asking. */
   dismiss(): void;
+  /** Brings it in front of the others. */
+  raise(): void;
 }
 
 export function createFloatingWindow(options: FloatingWindowOptions): FloatingWindow {
@@ -220,15 +222,16 @@ export function createFloatingWindow(options: FloatingWindowOptions): FloatingWi
   });
   win.addEventListener('copy', (e) => e.stopPropagation());
   // With several open, the one being used is in front.
-  win.addEventListener('pointerdown', () => {
-    if (document.querySelectorAll('.guideWindow').length < 2) return;
+  function raise(): void {
     for (const other of document.querySelectorAll<HTMLElement>('.guideWindow')) {
       other.style.zIndex = other === win ? '981' : '';
     }
-  });
+  }
+  win.addEventListener('pointerdown', raise);
   window.addEventListener('resize', onWindowResize);
 
   applyRect();
   document.body.appendChild(win);
-  return { win, close, dismiss };
+  raise();
+  return { win, close, dismiss, raise };
 }

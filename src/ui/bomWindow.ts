@@ -24,6 +24,7 @@ import { attachDropdown, type DropdownBuilder } from './dropdownMenu';
 import { createFloatingWindow, el } from './floatingWindow';
 import { createIcon } from './icons';
 import { projectName } from './pageFrame';
+import { openPartListWindow, type PartTarget } from './partListWindow';
 import { showToast } from './toast';
 
 /** Common sizes of plastic tubing, outer/inner diameter in mm. */
@@ -122,6 +123,12 @@ function createListRow(): LiveRow<BomRow> {
   const description = textField('Description', '', edit('description'));
   const manufacturer = textField('Manufacturer', 'bomManufacturers', edit('manufacturer'));
   const orderCode = textField('Order code', 'bomOrderCodes', edit('orderCode'));
+  const choose = chooseButton(() => {
+    const { source } = row;
+    if (source.kind === 'own') return { own: appState.bom.rows.indexOf(source.row) };
+    if (source.kind === 'silencers') return 'silencers';
+    return { ids: source.items.map((i) => i.id) };
+  });
   const note = textField('Note', '', edit('note'));
   const places = el('td', 'bomPlaces');
   const tr = el(
@@ -131,7 +138,9 @@ function createListRow(): LiveRow<BomRow> {
     el('td', '', balloon),
     pos,
     qty,
-    ...[description, manufacturer, orderCode, note].map((f) => el('td', '', f.input)),
+    ...[description, manufacturer].map((f) => el('td', '', f.input)),
+    el('td', '', el('div', 'bomCode', orderCode.input, choose)),
+    el('td', '', note.input),
     places,
   );
   return {
@@ -182,6 +191,15 @@ function createListRow(): LiveRow<BomRow> {
       );
     },
   };
+}
+
+function chooseButton(target: () => PartTarget): HTMLElement {
+  const btn = el('button', 'bomChoose', '…');
+  btn.type = 'button';
+  btn.title = 'Choose from your parts lists';
+  btn.setAttribute('aria-label', 'Choose from your parts lists');
+  btn.addEventListener('click', () => openPartListWindow(target()));
+  return btn;
 }
 
 function createHoseRow(): LiveRow<Connection> {
@@ -303,7 +321,7 @@ export function openBomWindow(): void {
     appState.onChange(() => open?.render());
   }
 
-  const { win } = createFloatingWindow({
+  const { win, raise } = createFloatingWindow({
     title: 'Bill of materials',
     storageKey: 'pneugineer.bomWindow',
     width: 1080,
@@ -344,6 +362,10 @@ export function openBomWindow(): void {
       .querySelector<HTMLInputElement>('tr:last-child input[aria-label="Description"]')
       ?.focus();
   });
+  const partsBtn = el('button', 'btn', 'Parts lists…');
+  partsBtn.type = 'button';
+  partsBtn.title = 'Import lists of articles, and choose from them';
+  partsBtn.addEventListener('click', () => openPartListWindow());
   const exportBtn = el('button', 'btn bomExport', 'Export', createIcon('chevronDown'));
   exportBtn.type = 'button';
   const menu = attachDropdown(exportBtn, exportBtn, 'Export the bill of materials', exportRows);
@@ -354,6 +376,7 @@ export function openBomWindow(): void {
     el('label', 'bomCheck', balloons, 'Show balloons'),
     el('label', 'bomCheck', 'Hoses with a length', hoseMode),
     addBtn,
+    partsBtn,
     exportBtn,
   );
 
@@ -455,6 +478,12 @@ export function openBomWindow(): void {
   }
 
   render();
-  open = { focus: () => win.focus(), render };
+  open = {
+    focus: () => {
+      raise();
+      win.focus();
+    },
+    render,
+  };
   open.focus();
 }

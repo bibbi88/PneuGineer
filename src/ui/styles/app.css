@@ -4231,3 +4231,88 @@ body.themeDark .workspace textarea {
 .exportDialog > .exportManyChoice {
   margin: 4px 0 8px;
 }
+
+.bomCode {
+  display: flex;
+  gap: 4px;
+}
+
+.bomChoose {
+  flex: none;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* The user's own parts lists (ui/partListWindow.ts). */
+.partTarget {
+  margin: 0 0 10px;
+}
+
+.partBody .bomTable {
+  min-width: 560px;
+}
+
+.partBody input.partSearch {
+  flex: 1;
+  width: auto;
+  min-width: 180px;
+}
+
+.partBody .partChosen td {
+  background: var(--bg);
+  font-weight: 600;
+}
+
+.partUse {
+  white-space: nowrap;
+}
+
+.partUse .btn {
+  display: inline-block;
+  width: auto;
+  margin: 0 4px 0 0;
+  padding: 3px 10px;
+}
+
+.partImport .inspectorRow {
+  justify-content: flex-start;
+}
+
+.partImport .inspectorRow > span {
+  flex: none;
+  width: 190px;
+}
+
+.partImport .inspectorRow > input,
+.partImport .inspectorRow > select {
+  width: 340px;
+  max-width: 100%;
+  font-size: 13px;
+}
+
+.partLists {
+  margin-top: 18px;
+}
+
+.partLists ul {
+  margin: 4px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.partLists li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 0;
+}
+
+.partBody h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}

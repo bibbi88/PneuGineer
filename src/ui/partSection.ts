@@ -18,9 +18,10 @@ import {
   type HoseInfo,
   type PartTextKey,
 } from '../bom/partInfo';
-import type { Component, Connection } from '../core/types';
+import type { Component, ComponentId, Connection } from '../core/types';
 import { fillDatalist, HOSE_SIZES, openBomWindow } from './bomWindow';
 import { el } from './floatingWindow';
+import { openPartListWindow } from './partListWindow';
 
 /** The inspector's fields for the bill of materials: the article a component or a hose is, and -
  * with nothing selected - whether the list is drawn. */
@@ -101,6 +102,7 @@ export function renderPartSection(
     }),
     ...articleFields(comp.part, commit),
     description,
+    chooseButton(comp.id),
     ...balloonField(comp.part?.balloon ?? true, (on) => {
       setComponentBalloon(comp, on);
       markDirty();
@@ -155,6 +157,7 @@ export function renderHoseSection(
     field('Description', conn.hose?.description ?? '', (description) => commit({ description }), {
       placeholder: describeHose(conn.hose),
     }),
+    chooseButton(conn.id),
     ...balloonField(conn.hose?.balloon ?? false, (on) => {
       setHoseBalloon(conn, on);
       markDirty();
@@ -165,6 +168,13 @@ export function renderHoseSection(
   open.type = 'button';
   open.addEventListener('click', openBomWindow);
   container.append(open);
+}
+
+function chooseButton(id: ComponentId): HTMLElement {
+  const btn = el('button', 'btn inspectorActionBtn', 'Choose from parts lists…');
+  btn.type = 'button';
+  btn.addEventListener('click', () => openPartListWindow({ ids: [id] }));
+  return btn;
 }
 
 /** Its own balloon, while the diagram shows them. */

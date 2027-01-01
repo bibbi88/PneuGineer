@@ -371,8 +371,8 @@ export function setOwnQty(row: OwnRow, qty: number): void {
   appState.markDirty();
 }
 
-export function addOwnRow(): void {
-  appState.bom.rows = [...appState.bom.rows, { qty: 1 }];
+export function addOwnRow(part: PartInfo = {}): void {
+  appState.bom.rows = [...appState.bom.rows, { ...readPart(part), qty: 1 }];
   appState.markDirty();
 }
 
