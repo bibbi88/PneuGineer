@@ -2,8 +2,11 @@ import { appState } from '../app/AppState';
 import { createSvgEl } from '../components/shared/svgHelpers';
 import { computeContentBounds, type WorldBounds } from '../geometry/contentBounds';
 import { fitViewToWorldRect } from '../interaction/fitViewToBounds';
-import { drawBomTable, rowsLeftOut, type Sheet } from './bomSheet';
+import { bomRect, drawBomTable, rowsLeftOut } from './bomSheet';
 import type { ProjectBarRefs } from './projectBar';
+import { drawRevisions, revisionRect } from './revisionSheet';
+import type { Rect, Sheet } from './sheetTable';
+import { drawLogo, hasLogo, LOGO_W } from './titleLogo';
 import type { ViewportAdapter } from './viewport';
 
 export type PageFrameSize = 'none' | 'a4' | 'a3';
@@ -31,8 +34,9 @@ const FRAME_FIT_PADDING_PX = 30;
 const TITLE_BLOCK_W = 320;
 const TITLE_LABEL_COL_W = 96;
 const TITLE_ROW_H = 26;
-const TITLE_ROWS = 5;
-const TITLE_BLOCK_H = TITLE_ROW_H * TITLE_ROWS;
+/** The corner the sheet's own label is in. */
+const LABEL_W = 190;
+const LABEL_H = 36;
 
 let frameLayerEl: SVGElement | null = null;
 let projectBarRef: ProjectBarRefs | null = null;
@@ -58,11 +62,7 @@ export function initPageFrame(
   if (!followsChanges) {
     followsChanges = true;
     // The bill of materials is worked out from the diagram, so it changes with it.
-    let shown = appState.bom.show;
-    appState.onChange(() => {
-      if (appState.bom.show || shown) renderPageFrame();
-      shown = appState.bom.show;
-    });
+    appState.onChange(renderPageFrame);
   }
 }
 
@@ -81,8 +81,21 @@ export function getPageFrameWorldBounds(): WorldBounds | null {
   };
 }
 
-/** The sheet as the bill of materials is laid out on it, or null while the frame is off. */
-export function bomSheet(): Sheet | null {
+/** What the title block says. */
+function titleRows(): Array<[string, string]> {
+  const last = appState.revisions.rows.at(-1);
+  return [
+    ['Project', projectName()],
+    ['Date', appState.projectDate],
+    ['Company', appState.projectCompany],
+    ['Author', appState.projectAuthor],
+    ['Checked by', appState.projectCheckedBy],
+    ...(last ? [['Revision', last.rev] as [string, string]] : []),
+  ];
+}
+
+/** The sheet as its tables are laid out on it, or null while the frame is off. */
+export function sheetNow(): Sheet | null {
   const b = getPageFrameWorldBounds();
   return (
     b && {
@@ -90,15 +103,26 @@ export function bomSheet(): Sheet | null {
       y: b.minY,
       w: b.maxX - b.minX,
       h: b.maxY - b.minY,
-      titleW: TITLE_BLOCK_W,
-      titleH: TITLE_BLOCK_H,
+      titleW: TITLE_BLOCK_W + (hasLogo() ? LOGO_W : 0),
+      titleH: titleRows().length * TITLE_ROW_H,
     }
   );
 }
 
+/** The logo's cell, left of the title block. */
+export function logoRect(sheet: Sheet): Rect | null {
+  if (!hasLogo()) return null;
+  return {
+    x: sheet.x + sheet.w - sheet.titleW,
+    y: sheet.y + sheet.h - sheet.titleH,
+    w: LOGO_W,
+    h: sheet.titleH,
+  };
+}
+
 /** Whether the list is on the page frame but has more rows than there is room for. */
 export function bomIsCut(): boolean {
-  const sheet = bomSheet();
+  const sheet = sheetNow();
   return sheet !== null && appState.bom.show && rowsLeftOut(sheet) > 0;
 }
 
@@ -119,40 +143,40 @@ export function renderPageFrame(): void {
   frameLayerEl.replaceChildren();
 
   const size = appState.pageFrameSize;
-  if (size === 'none') return;
+  const sheet = sheetNow();
+  if (size === 'none' || !sheet) return;
   const dims = PAGE_FRAME_SIZES[size];
   const x = appState.pageFrameX - dims.w / 2;
   const y = appState.pageFrameY - dims.h / 2;
 
   frameLayerEl.append(
     createSvgEl('rect', { x, y, width: dims.w, height: dims.h, class: 'pageFrameRect' }),
-    textEl(x + 16, y + 28, dims.label, 'pageFrameLabel'),
   );
+
+  // The sheet's size, unless a table has been put there.
+  const tables = [revisionRect(sheet), appState.bom.show ? bomRect(sheet) : null];
+  if (!tables.some((t) => t && t.x < x + LABEL_W && t.y < y + LABEL_H)) {
+    frameLayerEl.append(textEl(x + 16, y + 28, dims.label, 'pageFrameLabel'));
+  }
 
   // Title block: the classic bottom-right corner box, same fields as the inspector's own
   // "Project info" section (ui/inspector.ts) so this is always exactly what that panel shows -
   // drawn as an actual grid of cells (a label column, a value column, one row per field) rather
   // than just floating text, matching a real drawing's title block.
   const bx = x + dims.w - TITLE_BLOCK_W;
-  const by = y + dims.h - TITLE_BLOCK_H;
+  const blockH = sheet.titleH;
+  const by = y + dims.h - blockH;
   frameLayerEl.appendChild(
     createSvgEl('rect', {
       x: bx,
       y: by,
       width: TITLE_BLOCK_W,
-      height: TITLE_BLOCK_H,
+      height: blockH,
       class: 'pageFrameTitleBlock',
     }),
   );
 
-  const rows: Array<[string, string]> = [
-    ['Project', projectBarRef?.getName() ?? ''],
-    ['Date', appState.projectDate],
-    ['Company', appState.projectCompany],
-    ['Author', appState.projectAuthor],
-    ['Checked by', appState.projectCheckedBy],
-  ];
-  rows.forEach(([label, value], i) => {
+  titleRows().forEach(([label, value], i) => {
     const rowTop = by + i * TITLE_ROW_H;
     const textY = rowTop + TITLE_ROW_H / 2 + 4;
     if (i > 0) {
@@ -176,13 +200,15 @@ export function renderPageFrame(): void {
       x1: bx + TITLE_LABEL_COL_W,
       y1: by,
       x2: bx + TITLE_LABEL_COL_W,
-      y2: by + TITLE_BLOCK_H,
+      y2: by + blockH,
       class: 'pageFrameGridLine',
     }),
   );
 
-  const sheet = bomSheet();
-  if (sheet && appState.bom.show) drawBomTable(frameLayerEl, sheet);
+  const logo = logoRect(sheet);
+  if (logo) drawLogo(frameLayerEl, logo);
+  drawRevisions(frameLayerEl, sheet);
+  if (appState.bom.show) drawBomTable(frameLayerEl, sheet);
 }
 
 /** Sets the sheet size and, for an actual sheet (not 'none'), recenters it on the current

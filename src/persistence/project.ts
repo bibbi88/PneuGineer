@@ -1,6 +1,7 @@
 import { restoreDiagrams, serializeDiagrams } from '../app/diagrams';
 import { JUNCTION_TYPE, readJunctionHost, remapJunctionHost } from '../components/junction';
 import { getSettings } from '../app/settings';
+import { readLogo, readRevisions, savedRevisions } from '../app/drawingInfo';
 import { componentData, readBom, readHose, restoreComponentData, savedBom } from '../bom/partInfo';
 import type { ComponentFactoryContext } from '../components/registry';
 import type { ViewportAdapter } from '../ui/viewport';
@@ -45,6 +46,7 @@ export function serializeProject(name: string): ProjectFileV1 {
   if (appState.projectCreatedAt === null) appState.projectCreatedAt = unixNow();
   const created = appState.projectCreatedAt;
   const bom = savedBom(appState.bom);
+  const revisions = savedRevisions(appState.revisions);
 
   return {
     schemaVersion: CURRENT_SCHEMA_VERSION,
@@ -67,6 +69,8 @@ export function serializeProject(name: string): ProjectFileV1 {
     simulation: { mode: appState.simulationMode },
     ...(appState.lineJumps ? {} : { lineJumps: false }),
     ...(bom ? { bom } : {}),
+    ...(revisions ? { revisions } : {}),
+    ...(appState.logo ? { logo: appState.logo } : {}),
     ...(serializeDiagrams() ? { diagrams: serializeDiagrams() } : {}),
     comps: appState.components.map((c) => ({
       id: c.id,
@@ -155,6 +159,8 @@ function loadProjectUnchecked(
     appState.simulationMode = getSettings().simulationModel;
     appState.lineJumps = file.lineJumps !== false;
     appState.bom = readBom(file.bom);
+    appState.revisions = readRevisions(file.revisions);
+    appState.logo = readLogo(file.logo);
     appState.projectOriginDeviceId = file.os ?? file.origin ?? null;
     appState.projectLastSavedDeviceId = file.LS ?? file.lastSaved ?? null;
     applyTimestamps(file);
@@ -236,6 +242,8 @@ export function projectSignature(file: ProjectFileV1): string {
     pageFrame: file.pageFrame ?? null,
     lineJumps: file.lineJumps ?? true,
     ...(file.bom ? { bom: file.bom } : {}),
+    ...(file.revisions ? { revisions: file.revisions } : {}),
+    ...(file.logo ? { logo: file.logo } : {}),
     // Components referred to by their place in the file, as the wires are.
     diagrams: JSON.stringify(file.diagrams ?? null, (k, v: unknown) =>
       k === 'compId' && typeof v === 'number' ? index.get(v) : v,

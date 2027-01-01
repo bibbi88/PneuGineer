@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { appState } from '../app/AppState';
 import { emptyBom, readBom, savedBom } from '../bom/partInfo';
-import { bomRect, drawBomTable, placeAt, rowsLeftOut, type Rect } from './bomSheet';
+import { bomRect, drawBomTable, placeAt, rowsLeftOut } from './bomSheet';
+import type { Rect } from './sheetTable';
 
 const sheet = { x: -900, y: -640, w: 1800, h: 1280, titleW: 320, titleH: 130 };
 const right = 900;

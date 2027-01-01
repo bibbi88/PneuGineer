@@ -59,6 +59,7 @@ AI by Anthropic.
 - **Save** writes back to the circuit's file once it has one (Chrome, Edge, the desktop app);
   the ▾ beside it has Save as and Save all. **Open**'s ▾ lists the five most recent files and
   the examples.
+- **Title block**: the page frame has the project's details, your own logo and a revision table.
 - **Bill of materials**: give components and hoses a manufacturer, order code, size and length, and
   the list writes itself. Edit it, add rows, show it on the page frame, with balloons in the diagram,
   and save it as PDF or CSV.

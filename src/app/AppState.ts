@@ -1,4 +1,5 @@
 import { onRemoved, runRemoved } from './componentLifetime';
+import { noRevisions, type Logo, type Revisions } from './drawingInfo';
 import { emptyBom, type BomSettings } from '../bom/partInfo';
 import type { Component, ComponentId, Connection } from '../core/types';
 import { Modes, type Mode } from './modes';
@@ -31,6 +32,9 @@ class AppState {
   /** The bill of materials' own settings and rows (bom/partInfo.ts) - the rest of it is worked
    * out from the components and lines. Saved with the project. */
   bom: BomSettings = emptyBom();
+  /** The drawing's revisions and the logo beside its title block. Saved with the project. */
+  revisions: Revisions = noRevisions();
+  logo: Logo = undefined;
   /** A random per-browser ID (see app/deviceId.ts) - null until the project's first save, then
    * frozen from then on regardless of which browser saves it later (see persistence/project.ts's
    * own serializeProject doc for exactly where that "only ever set once" happens). Not shown

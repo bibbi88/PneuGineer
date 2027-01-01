@@ -20,14 +20,16 @@ export interface LoadedPicture {
   height: number;
 }
 
-/** Reads an image file into a data URL, scaled down to MAX_STORED_SIDE if it's bigger. */
-export async function loadPictureFile(file: Blob): Promise<LoadedPicture> {
+/** Reads an image file into a data URL, scaled down if its longest side is more than `maxSide` -
+ * or up to it, for a drawing that has no size of its own, where one is given. */
+export async function loadPictureFile(file: Blob, maxSide?: number): Promise<LoadedPicture> {
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
     img.src = url;
     await img.decode();
-    const scale = Math.min(1, MAX_STORED_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+    const fit = (maxSide ?? MAX_STORED_SIDE) / Math.max(img.naturalWidth, img.naturalHeight);
+    const scale = maxSide && file.type === 'image/svg+xml' ? fit : Math.min(1, fit);
     const width = Math.max(1, Math.round(img.naturalWidth * scale));
     const height = Math.max(1, Math.round(img.naturalHeight * scale));
     const canvas = document.createElement('canvas');

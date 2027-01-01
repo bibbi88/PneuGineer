@@ -86,7 +86,7 @@ const TIP_SECTIONS: TipSection[] = [
         'frame above the title block: drag the table to move it, or its sides to change its ' +
         'width, and right-click it to put it back. Show balloons puts the list’s numbers in the ' +
         'diagram: choose in the list which parts have one, drag a balloon to move it, ' +
-        'right-click it to hide it. Export in the list saves it as PDF or CSV, or copies it for a spreadsheet.',
+        'right-click it to hide it. They show only together with the table. Export in the list saves it as PDF or CSV, or copies it for a spreadsheet.',
       'Parts lists… in the bill of materials imports your own lists of articles from CSV files, ' +
         'such as an export from a manufacturer’s shop or your stock system. Choose an article ' +
         'there for the part selected in the diagram. The lists stay on your computer.',
@@ -165,6 +165,10 @@ const TIP_SECTIONS: TipSection[] = [
         'appear on the sheet’s title block.',
       'The page frame (None/A4/A3) draws a sheet outline with that title block, centered on the ' +
         'current diagram when picked - a visual guide only, not a hard boundary.',
+      'Beside the title block there is room for a logo: double-click it to choose your own, or ' +
+        'right-click it to have none. Revisions… under Project info keeps the drawing’s ' +
+        'revisions; their table is in the sheet’s top right corner, and can be dragged elsewhere ' +
+        'and made wider by its sides. The title block shows the latest.',
     ],
   },
   {

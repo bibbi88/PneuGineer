@@ -323,11 +323,16 @@ export function balloonBounds(): WorldBounds | null {
 let layer: SVGElement | null = null;
 let view: ViewportAdapter | null = null;
 
+/** Whether the list they are the numbers of is on the page frame: without it they say nothing. */
+export const bomIsShown = (): boolean => appState.pageFrameSize !== 'none' && appState.bom.show;
+
+export const balloonsOn = (): boolean => bomIsShown() && Boolean(appState.bom.balloons);
+
 /** Works out the balloons anew and draws them on the canvas. */
 export function renderBalloons(): void {
   // Not from under the pointer that is moving one.
   if (dragging) return;
-  shown = (appState.bom.balloons ? placeBalloons() : []).map((balloon) => {
+  shown = (balloonsOn() ? placeBalloons() : []).map((balloon) => {
     const g = createSvgEl('g', { class: 'balloons' });
     draw(balloon, g);
     wireUp(balloon, g);
@@ -405,7 +410,7 @@ export function initBalloons(balloonLayer: SVGElement, viewport: ViewportAdapter
   view = viewport;
   let settling = false;
   appState.onChange(() => {
-    if (!appState.bom.balloons && shown.length === 0) return;
+    if (!balloonsOn() && shown.length === 0) return;
     renderBalloons();
     if (settling) return;
     // Once more when the change has settled: lines are drawn and valves slide to where they

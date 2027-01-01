@@ -35,6 +35,13 @@ beforeEach(() => {
   appState.bom = emptyBom();
 });
 
+/** Which takes the list on a page frame, too. */
+function showBalloons(): void {
+  appState.pageFrameSize = 'a4';
+  appState.bom.show = true;
+  appState.bom.balloons = true;
+}
+
 describe('the list as CSV', () => {
   it('has a line per row shown, with what a spreadsheet needs quoted', () => {
     add('andValve', 0, 0, { customName: '1V2' });
@@ -180,7 +187,7 @@ describe('balloons', () => {
     const canvas = svg();
     initBalloons(canvas, viewport);
     const valve = add('andValve', 100, 100);
-    appState.bom.balloons = true;
+    showBalloons();
     renderBalloons();
     expect(canvas.querySelectorAll('line')).toHaveLength(0);
     const b = placeBalloons()[0]!;
@@ -204,10 +211,17 @@ describe('balloons', () => {
       return buildExportSvg(svg(), null, 'auto').querySelectorAll('.balloon circle').length;
     };
     expect(count()).toBe(0);
-    appState.bom.balloons = true;
+    showBalloons();
     expect(count()).toBe(1);
     expect(drawBalloons()).toHaveLength(1);
     expect(svgToDxf(buildExportSvg(svg(), null, 'auto'))).toContain('BALLOONS');
+    appState.bom.show = false;
+    expect(count()).toBe(0);
+    appState.bom.show = true;
+    expect(count()).toBe(1);
+    appState.pageFrameSize = 'none';
+    expect(count()).toBe(0);
+    showBalloons();
     appState.bom.balloons = false;
     expect(count()).toBe(0);
   });

@@ -10,7 +10,7 @@ import {
   setHoseListed,
   usedValues,
 } from '../bom/bom';
-import { setComponentBalloon, setHoseBalloon } from '../bom/balloons';
+import { balloonsOn, bomIsShown, setComponentBalloon, setHoseBalloon } from '../bom/balloons';
 import {
   MAX_HOSE_LENGTH,
   readHose,
@@ -179,7 +179,7 @@ function chooseButton(id: ComponentId): HTMLElement {
 
 /** Its own balloon, while the diagram shows them. */
 function balloonField(on: boolean, commit: (on: boolean) => void): Node[] {
-  if (!appState.bom.balloons) return [];
+  if (!balloonsOn()) return [];
   const box = el('input');
   box.type = 'checkbox';
   box.checked = on;
@@ -189,29 +189,37 @@ function balloonField(on: boolean, commit: (on: boolean) => void): Node[] {
 
 /** Under Project info: whether the page frame shows the list, and the way into it. */
 export function renderBomSettings(container: HTMLElement): void {
-  if (appState.pageFrameSize !== 'none') {
-    const show = el('input');
-    show.type = 'checkbox';
-    show.checked = appState.bom.show;
-    show.addEventListener('change', () => {
-      appState.bom.show = show.checked;
-      appState.markDirty();
-    });
-    container.append(el('label', 'inspectorRow', el('span', '', 'Show bill of materials'), show));
-    if (appState.bom.show) {
-      container.append(
-        el('p', 'inspectorHint', 'Drag the table to move it, or its sides to change its width.'),
-      );
-    }
+  const framed = appState.pageFrameSize !== 'none';
+  const show = el('input');
+  show.type = 'checkbox';
+  show.checked = bomIsShown();
+  show.disabled = !framed;
+  show.addEventListener('change', () => {
+    appState.bom.show = show.checked;
+    appState.markDirty();
+  });
+  const showRow = el('label', 'inspectorRow', el('span', '', 'Show bill of materials'), show);
+  showRow.title = framed ? '' : 'Choose a page frame first';
+  showRow.classList.toggle('inspectorRowOff', show.disabled);
+  container.append(showRow);
+  if (bomIsShown()) {
+    container.append(
+      el('p', 'inspectorHint', 'Drag the table to move it, or its sides to change its width.'),
+    );
   }
   const balloons = el('input');
   balloons.type = 'checkbox';
-  balloons.checked = Boolean(appState.bom.balloons);
+  balloons.checked = balloonsOn();
+  // They are the list's numbers.
+  balloons.disabled = !bomIsShown();
   balloons.addEventListener('change', () => {
     appState.bom.balloons = balloons.checked;
     appState.markDirty();
   });
-  container.append(el('label', 'inspectorRow', el('span', '', 'Show balloons'), balloons));
+  const balloonsRow = el('label', 'inspectorRow', el('span', '', 'Show balloons'), balloons);
+  balloonsRow.title = balloons.disabled ? 'Show the bill of materials first' : '';
+  balloonsRow.classList.toggle('inspectorRowOff', balloons.disabled);
+  container.append(balloonsRow);
 
   const open = el('button', 'btn inspectorActionBtn', 'Bill of materials…');
   open.type = 'button';

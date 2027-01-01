@@ -1,4 +1,5 @@
 import type { DiagramConfig } from '../app/diagrams';
+import type { Revisions } from '../app/drawingInfo';
 import type { BomSettings, HoseInfo } from '../bom/partInfo';
 import type { ComponentId, PortKey, WireGuide } from '../core/types';
 
@@ -66,6 +67,10 @@ export interface ProjectFileV1 {
   lineJumps?: boolean;
   /** The bill of materials' settings and own rows. Omitted: never used. */
   bom?: BomSettings;
+  /** The drawing's revisions. Omitted: none. */
+  revisions?: Revisions;
+  /** The logo beside the title block: 'none', or a picture as a data URL. Omitted: PneuGineer's. */
+  logo?: string;
   /** A random per-browser ID (see app/deviceId.ts) - not shown anywhere in the app's own UI, just
    * carried in the saved file itself. `os` (origin) is stamped on this project's very first save
    * and frozen from then on; `LS` (last saved) is overwritten each time it's saved to a file.

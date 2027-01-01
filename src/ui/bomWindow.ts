@@ -17,7 +17,7 @@ import {
 import { MAX_HOSE_LENGTH, readHose, readQty, type PartTextKey } from '../bom/partInfo';
 import type { ComponentId, Connection } from '../core/types';
 import { selectConnection, selectOnly } from '../interaction/selection';
-import { rowBalloon, setRowBalloon } from '../bom/balloons';
+import { balloonsOn, bomIsShown, rowBalloon, setRowBalloon } from '../bom/balloons';
 import { bomAsTable, usesDecimalComma, type TableFormat } from '../bom/bomTable';
 import { saveBomCsv, saveBomPdf } from '../persistence/exportBom';
 import { attachDropdown, type DropdownBuilder } from './dropdownMenu';
@@ -153,8 +153,8 @@ function createListRow(): LiveRow<BomRow> {
       balloon.hidden = has === null;
       balloon.checked = has === true;
       balloon.indeterminate = has === 'some';
-      balloon.disabled = !appState.bom.balloons || !row.shown;
-      balloon.title = appState.bom.balloons ? '' : 'Switch on Show balloons first';
+      balloon.disabled = !balloonsOn() || !row.shown;
+      balloon.title = balloonsOn() ? '' : 'Switch on Show balloons first';
       pos.textContent = row.pos === null ? '–' : String(row.pos);
       if (row.source.kind === 'own') {
         if (!ownQty.isConnected) qty.replaceChildren(ownQty);
@@ -347,6 +347,7 @@ export function openBomWindow(): void {
     appState.bom.balloons = on;
     appState.markDirty();
   });
+  const balloonsLabel = el('label', 'bomCheck', balloons, 'Show balloons');
   const hoseMode = el('select');
   hoseMode.append(new Option('Each on its own row', 'each'), new Option('Total length', 'total'));
   hoseMode.addEventListener('change', () => {
@@ -373,7 +374,7 @@ export function openBomWindow(): void {
     'div',
     'bomBar',
     onFrameLabel,
-    el('label', 'bomCheck', balloons, 'Show balloons'),
+    balloonsLabel,
     el('label', 'bomCheck', 'Hoses with a length', hoseMode),
     addBtn,
     partsBtn,
@@ -485,7 +486,9 @@ export function openBomWindow(): void {
     onFrameLabel.title = onFrame.disabled
       ? 'Choose a page frame first, under Project info in the inspector'
       : '';
-    balloons.checked = Boolean(appState.bom.balloons);
+    balloons.checked = balloonsOn();
+    balloons.disabled = !bomIsShown();
+    balloonsLabel.title = balloons.disabled ? 'Show the list on the page frame first' : '';
     exportBtn.disabled = !rows.some((r) => r.shown);
     hoseMode.value = appState.bom.hoses;
     fillDatalist(lists.manufacturer, usedValues('manufacturer'));

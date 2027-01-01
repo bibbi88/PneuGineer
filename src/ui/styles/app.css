@@ -4317,13 +4317,38 @@ body.themeDark .workspace textarea {
   font-size: 14px;
 }
 
-/* The list on the page frame can be moved and made wider (ui/bomSheetDrag.ts). */
-.workspace.overBomTable,
-.workspace.overBomTable #connLayer {
+/* The tables on the page frame can be moved and made wider (ui/sheetTableDrag.ts). */
+.workspace.overSheetTable,
+.workspace.overSheetTable #connLayer {
   cursor: move;
 }
 
-.workspace.overBomSide,
-.workspace.overBomSide #connLayer {
+.workspace.overSheetTableSide,
+.workspace.overSheetTableSide #connLayer {
   cursor: ew-resize;
+}
+
+.revisionsTable {
+  min-width: 560px;
+}
+
+.revisionsTable th:first-child {
+  width: 76px;
+}
+
+.revisionsTable th:nth-child(2) {
+  width: 140px;
+}
+
+.revisionsTable th:last-child {
+  width: 30px;
+}
+
+/* A choice that needs another one made first. */
+.inspectorRowOff {
+  opacity: 0.5;
+}
+
+.bomCheck:has(input:disabled) {
+  opacity: 0.5;
 }

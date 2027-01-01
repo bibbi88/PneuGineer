@@ -25,7 +25,7 @@ import { loadProject, serializeProject } from './persistence/project';
 import { initHistory, pushHistory, resetHistory } from './history/historyStore';
 import { renderInspector } from './ui/inspector';
 import { initBalloons } from './bom/balloons';
-import { initBomSheetDrag } from './ui/bomSheetDrag';
+import { initSheetTableDrag } from './ui/sheetTableDrag';
 import { initPageFrame } from './ui/pageFrame';
 import { snap } from './core/grid';
 import { canEdit } from './app/modes';
@@ -175,7 +175,7 @@ refreshSimulatingClass();
 renderInspector(inspectorEl, projectBar);
 initPageFrame(frameLayer, projectBar, viewport, workspaceEl);
 initBalloons(balloonLayer, viewport);
-initBomSheetDrag(workspaceEl, connLayer, viewport);
+initSheetTableDrag(workspaceEl, connLayer, viewport);
 startSimLoop();
 
 appState.onChange(() => {

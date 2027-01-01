@@ -54,6 +54,9 @@ import { loadFlowRatingUnit, saveFlowRatingUnit } from '../app/flowUnitPreferenc
 import { getSelectedComponents, onSelectionChange } from '../interaction/selection';
 import { redrawAllConnections } from '../wires/connection';
 import { setPageFrameSize, renderPageFrame, type PageFrameSize } from './pageFrame';
+import { openRevisionsWindow } from './revisionsWindow';
+import { chooseLogo, setLogo } from './titleLogo';
+import { NO_LOGO } from '../app/drawingInfo';
 import { ONE_WAY_FLOW_CONTROL_VALVE_TYPE } from '../components/oneWayFlowControlValve';
 import { THROTTLE_VALVE_TYPE } from '../components/throttleValve';
 import { PRESSURE_REDUCING_VALVE_TYPE } from '../components/pressureReducingValve';
@@ -1331,6 +1334,7 @@ function renderProjectInfoSection(container: HTMLElement, projectBar: ProjectBar
   frameRow.append(frameSpan, frameSelect);
   container.appendChild(frameRow);
 
+  renderSheetExtras(container);
   renderBomSettings(container);
 
   // A drawing choice for the whole project: a small jump where a wire crosses another it isn't
@@ -1355,6 +1359,50 @@ function renderProjectInfoSection(container: HTMLElement, projectBar: ProjectBar
   frameHint.textContent =
     'A sheet outline with the fields above as its title block, centered on the diagram.';
   container.appendChild(frameHint);
+}
+
+/** The revision table and the logo, which the page frame shows. */
+function renderSheetExtras(container: HTMLElement): void {
+  const button = (text: string, run: () => void): HTMLElement => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn inspectorActionBtn';
+    btn.textContent = text;
+    btn.addEventListener('click', run);
+    return btn;
+  };
+  const row = (label: string, field: HTMLElement): HTMLElement => {
+    const el = document.createElement('label');
+    el.className = 'inspectorRow';
+    const span = document.createElement('span');
+    span.textContent = label;
+    el.append(span, field);
+    return el;
+  };
+
+  if (appState.pageFrameSize !== 'none') {
+    const logo = document.createElement('select');
+    const own = appState.logo !== undefined && appState.logo !== NO_LOGO;
+    logo.append(new Option('PneuGineer', ''));
+    if (own) logo.append(new Option('Your own', 'own'));
+    logo.append(new Option('None', NO_LOGO));
+    logo.value = own ? 'own' : (appState.logo ?? '');
+    logo.addEventListener('change', () => setLogo(logo.value || undefined));
+    container.append(
+      row('Logo', logo),
+      button('Choose logo…', () => void chooseLogo()),
+    );
+
+    const show = document.createElement('input');
+    show.type = 'checkbox';
+    show.checked = appState.revisions.show;
+    show.addEventListener('change', () => {
+      appState.revisions.show = show.checked;
+      appState.markDirty();
+    });
+    container.append(row('Show revision table', show));
+  }
+  container.append(button('Revisions…', openRevisionsWindow));
 }
 
 /** What the bar under the canvas used to say - now shown in the inspector while tips are on. */
