@@ -83,7 +83,8 @@ const TIP_SECTIONS: TipSection[] = [
       'For a bill of materials, fill in the manufacturer and order code under Part in the ' +
         'inspector - or click a hose for its size and length. Bill of materials… under Project ' +
         'info opens the whole list for editing, and Show bill of materials draws it on the page ' +
-        'frame above the title block. Show balloons puts the list’s numbers in the ' +
+        'frame above the title block: drag the table to move it, or its sides to change its ' +
+        'width, and right-click it to put it back. Show balloons puts the list’s numbers in the ' +
         'diagram: choose in the list which parts have one, drag a balloon to move it, ' +
         'right-click it to hide it. Export in the list saves it as PDF or CSV, or copies it for a spreadsheet.',
       'Parts lists… in the bill of materials imports your own lists of articles from CSV files, ' +

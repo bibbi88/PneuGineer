@@ -30,9 +30,21 @@ export interface OwnRow extends PartInfo {
   qty: number;
 }
 
+/** Where the list has been put on the sheet: how far its corner is from the sheet's same corner,
+ * world px - so it stays by that corner when the list grows or the sheet changes size. */
+export interface BomPlace {
+  top: boolean;
+  left: boolean;
+  dx: number;
+  dy: number;
+}
+
 export interface BomSettings {
   /** Drawn on the page frame, above the title block. */
   show: boolean;
+  /** Its place and width there, where they aren't worked out. */
+  place?: BomPlace;
+  width?: number;
   /** The rows' numbers drawn in the diagram, as balloons. */
   balloons?: boolean;
   /** Hoses with a length: each on its own row, or the total length per kind. */
@@ -102,6 +114,15 @@ export function readBom(raw: unknown): BomSettings {
   const bom = emptyBom();
   if (!isObject(raw)) return bom;
   bom.show = raw.show === true;
+  if (isObject(raw.place)) {
+    const { top, left, dx, dy } = raw.place;
+    if (typeof dx === 'number' && typeof dy === 'number' && Number.isFinite(dx + dy)) {
+      bom.place = { top: top === true, left: left === true, dx, dy };
+    }
+  }
+  if (typeof raw.width === 'number' && raw.width > 0 && Number.isFinite(raw.width)) {
+    bom.width = raw.width;
+  }
   if (raw.balloons === true) bom.balloons = true;
   if (raw.hoses === 'total') bom.hoses = 'total';
   const silencer = readPart(raw.silencer);
@@ -117,7 +138,13 @@ export function readBom(raw: unknown): BomSettings {
 /** For the project file: nothing at all while the list hasn't been used. */
 export function savedBom(bom: BomSettings): BomSettings | undefined {
   const used =
-    bom.show || bom.balloons || bom.hoses !== 'each' || bom.silencer || bom.rows.length > 0;
+    bom.show ||
+    bom.place ||
+    bom.width ||
+    bom.balloons ||
+    bom.hoses !== 'each' ||
+    bom.silencer ||
+    bom.rows.length > 0;
   return used ? structuredClone(bom) : undefined;
 }
 

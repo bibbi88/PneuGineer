@@ -4316,3 +4316,14 @@ body.themeDark .workspace textarea {
   margin: 0 0 6px;
   font-size: 14px;
 }
+
+/* The list on the page frame can be moved and made wider (ui/bomSheetDrag.ts). */
+.workspace.overBomTable,
+.workspace.overBomTable #connLayer {
+  cursor: move;
+}
+
+.workspace.overBomSide,
+.workspace.overBomSide #connLayer {
+  cursor: ew-resize;
+}

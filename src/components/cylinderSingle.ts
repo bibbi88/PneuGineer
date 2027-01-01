@@ -331,8 +331,14 @@ export function createCylinderSingle(compLayer: HTMLElement, x: number, y: numbe
   let readerPos = 0;
   const tipCentreAt = (p: number): number =>
     computeCylinderSinglePistonLayout(geo, p).tipX + geo.rodTipWidth / 2;
+  let showSensorMarks = true;
   function updateSensorMarks(): void {
-    drawSensorMarks(sensorMarks, sensors, tipCentreAt, geo.h / 2 - geo.rodTipHeight / 2);
+    drawSensorMarks(
+      sensorMarks,
+      showSensorMarks ? sensors : [],
+      tipCentreAt,
+      geo.h / 2 - geo.rodTipHeight / 2,
+    );
     readers.draw(sensors, tipCentreAt);
     readers.update(pos, readerDir);
   }
@@ -549,6 +555,7 @@ export function createCylinderSingle(compLayer: HTMLElement, x: number, y: numbe
         boreDiameter,
         rodDiameter,
         showForce,
+        showSensorMarks,
         strokeMm,
         massKg,
         loadN,
@@ -561,6 +568,7 @@ export function createCylinderSingle(compLayer: HTMLElement, x: number, y: numbe
       mode = data.mode as CylinderMode;
       normallyExtended = data.normallyExtended as boolean;
       sensors = isValidSensorArray(data.sensors) ? data.sensors : defaultSensors(letter);
+      showSensorMarks = data.showSensorMarks !== false;
       updateSensorMarks();
       shell.setNameVisible(Boolean(data.showName));
       shell.setCustomName((data.customName as string | null) ?? null);

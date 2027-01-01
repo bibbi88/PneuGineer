@@ -57,6 +57,21 @@ describe('sensor marks at the cylinder rod', () => {
     appState.markDirty(); // as the inspector does after a change
     expect(marks(cyl)[0]!.x).toBeGreaterThan(at0);
   });
+
+  it.each([createCylinderDouble, createCylinderSingle])('can be hidden', (create) => {
+    const cyl = create(layer(), 0, 0);
+    appState.addComponent(cyl);
+    const valve = createLimitValve32(layer(), 0, 0);
+    appState.addComponent(valve);
+    valve.restore({ ...valve.snapshot(), sensorKey: 'A0' });
+    cyl.restore({ ...cyl.snapshot(), showSensorMarks: false });
+    appState.markDirty();
+    expect(marks(cyl)).toEqual([]);
+    expect(cyl.snapshot().showSensorMarks).toBe(false);
+    // A file from before there was a choice has them.
+    cyl.restore({ ...cyl.snapshot(), showSensorMarks: undefined });
+    expect(marks(cyl)).toHaveLength(1);
+  });
 });
 
 describe('active sensor highlight', () => {

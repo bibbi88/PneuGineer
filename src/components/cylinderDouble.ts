@@ -372,8 +372,14 @@ export function createCylinderDouble(compLayer: HTMLElement, x: number, y: numbe
   cutaway.el.appendChild(readers.el);
   const tipCentreAt = (p: number): number =>
     computeCylinderDoublePistonLayout(geo, p).tipX + geo.rodTipWidth / 2;
+  let showSensorMarks = true;
   function updateSensorMarks(): void {
-    drawSensorMarks(sensorMarks, sensors, tipCentreAt, geo.h / 2 - geo.rodTipHeight / 2);
+    drawSensorMarks(
+      sensorMarks,
+      showSensorMarks ? sensors : [],
+      tipCentreAt,
+      geo.h / 2 - geo.rodTipHeight / 2,
+    );
     readers.draw(sensors, tipCentreAt);
     readers.update(pos, readerDir);
   }
@@ -506,6 +512,7 @@ export function createCylinderDouble(compLayer: HTMLElement, x: number, y: numbe
         boreDiameter,
         rodDiameter,
         showForce,
+        showSensorMarks,
         strokeMm,
         massKg,
         loadN,
@@ -521,6 +528,7 @@ export function createCylinderDouble(compLayer: HTMLElement, x: number, y: numbe
       pos = restChanged && appState.mode === Modes.STOP ? restPos() : (data.pos as number);
       letter = data.letter as string;
       sensors = isValidSensorArray(data.sensors) ? data.sensors : defaultSensors(letter);
+      showSensorMarks = data.showSensorMarks !== false;
       updateSensorMarks();
       shell.setDefaultName(`Cylinder ${letter}`);
       shell.setNameVisible(Boolean(data.showName));

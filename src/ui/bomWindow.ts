@@ -253,7 +253,7 @@ function createHoseRow(): LiveRow<Connection> {
   };
 }
 
-function head(...labels: string[]): HTMLElement {
+function head(...labels: Array<string | Node>): HTMLElement {
   return el('thead', '', el('tr', '', ...labels.map((l) => el('th', '', l))));
 }
 
@@ -412,6 +412,11 @@ export function openBomWindow(): void {
     const without = appState.connections.filter((c) => isHose(c) && !c.hose?.size);
     if (allSize.value.trim() && without.length > 0) editHoses(without, { size: allSize.value });
   });
+  const allHoses = checkbox('Show all hoses in the list, or none', (on) => {
+    for (const c of appState.connections) if (isHose(c)) setHoseListed(c, on);
+    appState.markDirty();
+  });
+  allHoses.title = 'All or none';
   const hoses = el(
     'details',
     'bomHoses',
@@ -426,7 +431,15 @@ export function openBomWindow(): void {
     el(
       'table',
       'bomTable',
-      head('Show', 'From → to', 'Size (mm)', 'Length (m)', 'Manufacturer', 'Order code', 'Note'),
+      head(
+        el('label', 'bomCheck', allHoses, 'Show'),
+        'From → to',
+        'Size (mm)',
+        'Length (m)',
+        'Manufacturer',
+        'Order code',
+        'Note',
+      ),
       hoseBody,
     ),
   );
@@ -464,6 +477,9 @@ export function openBomWindow(): void {
     list.hidden = rows.length === 0;
     nothing.hidden = rows.length > 0;
     hoses.hidden = lines.length === 0;
+    const listed = lines.filter((c) => !c.hose?.hidden).length;
+    allHoses.checked = listed > 0 && listed === lines.length;
+    allHoses.indeterminate = listed > 0 && listed < lines.length;
     onFrame.checked = appState.bom.show;
     onFrame.disabled = appState.pageFrameSize === 'none';
     onFrameLabel.title = onFrame.disabled

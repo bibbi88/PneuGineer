@@ -380,6 +380,7 @@ const INSPECTOR_FIELDS: Record<string, InspectorField[]> = {
       ],
     },
     { kind: 'sensorList', arrayKey: 'sensors', min: 0, max: 100, step: 1 },
+    { kind: 'checkbox', key: 'showSensorMarks', label: 'Show sensor marks in the diagram' },
   ],
   [CYLINDER_SINGLE_TYPE]: [
     { kind: 'relabel', label: 'Cylinder letter' },
@@ -390,6 +391,7 @@ const INSPECTOR_FIELDS: Record<string, InspectorField[]> = {
     { kind: 'cylinderLosses' },
     { kind: 'checkbox', key: 'showForce', label: 'Show force' },
     { kind: 'sensorList', arrayKey: 'sensors', min: 0, max: 100, step: 1 },
+    { kind: 'checkbox', key: 'showSensorMarks', label: 'Show sensor marks in the diagram' },
   ],
   [PICTURE_TYPE]: [
     {

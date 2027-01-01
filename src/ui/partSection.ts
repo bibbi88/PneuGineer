@@ -198,6 +198,11 @@ export function renderBomSettings(container: HTMLElement): void {
       appState.markDirty();
     });
     container.append(el('label', 'inspectorRow', el('span', '', 'Show bill of materials'), show));
+    if (appState.bom.show) {
+      container.append(
+        el('p', 'inspectorHint', 'Drag the table to move it, or its sides to change its width.'),
+      );
+    }
   }
   const balloons = el('input');
   balloons.type = 'checkbox';
